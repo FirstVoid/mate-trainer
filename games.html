@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#ffffff">
+<title>Мои партии</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="vendor/chessground.css">
+<link rel="stylesheet" href="css/style.css">
+<script type="module" src="js/page-games.js"></script>
+</head>
+<body>
+<nav class="nav" aria-label="Разделы">
+  <a href="index.html">Задачи</a>
+  <a href="endings.html">Техника</a>
+  <a href="games.html" aria-current="page">Мои партии</a>
+  <a href="stats.html">Статистика</a>
+</nav>
+<main class="column" id="list-view">
+  <h1>Мои партии</h1>
+  <p class="muted">Движок найдёт маты, которые ты пропустил, и сделает из них задачи.</p>
+  <form id="load" class="load">
+    <div class="pair">
+      <label>Сайт
+        <select id="site">
+          <option value="lichess">Lichess</option>
+          <option value="chesscom">Chess.com</option>
+        </select>
+      </label>
+      <label>Партий
+        <select id="limit">
+          <option>10</option>
+          <option selected>20</option>
+          <option>50</option>
+        </select>
+      </label>
+    </div>
+    <label>Твой ник <input id="nick" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40"></label>
+    <details>
+      <summary>Вставить партии текстом (PGN)</summary>
+      <textarea id="pgn" rows="6" aria-label="Партии в формате PGN"></textarea>
+    </details>
+    <button id="scan" class="primary">Найти пропущенные маты</button>
+  </form>
+  <div id="progress" hidden>
+    <progress id="bar" max="1" value="0"></progress>
+    <button id="cancel" type="button">Остановить</button>
+  </div>
+  <p id="list-message" role="status"></p>
+  <section id="found" hidden>
+    <div class="found-head">
+      <h2 id="found-title"></h2>
+      <button id="solve-all" class="primary">Решать</button>
+    </div>
+    <ul id="items" class="items"></ul>
+  </section>
+</main>
+
+<main class="layout" id="solve-view" hidden>
+  <header class="task">
+    <div>
+      <h1 id="task-title">Загрузка…</h1>
+      <p id="task-side"></p>
+    </div>
+  </header>
+
+  <section class="board-area" aria-label="Доска">
+    <div class="board-box">
+      <div id="board"></div>
+      <div id="promotion" class="promotion" role="dialog" aria-label="Во что превратить пешку" hidden></div>
+    </div>
+  </section>
+
+  <section class="play" aria-label="Ход решения">
+    <p id="message" class="message" role="status"></p>
+    <div class="actions">
+      <button id="next" class="primary" hidden>Следующая</button>
+      <button id="hint">Подсказка</button>
+      <button id="solution">Решение</button>
+      <button id="to-list">К списку</button>
+    </div>
+    <div id="review" hidden>
+      <div class="moves">
+        <button id="back" aria-label="Ход назад">‹</button>
+        <ol id="moves"></ol>
+        <button id="forward" aria-label="Ход вперёд">›</button>
+      </div>
+      <p id="about" class="muted"></p>
+    </div>
+  </section>
+</main>
+<noscript>Для тренажёра нужен JavaScript.</noscript>
+</body>
+</html>

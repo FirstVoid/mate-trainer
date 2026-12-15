@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#ffffff">
+<title>Задачи на мат</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="vendor/chessground.css">
+<link rel="stylesheet" href="css/style.css">
+<script type="module" src="js/page-puzzles.js"></script>
+</head>
+<body>
+<nav class="nav" aria-label="Разделы">
+  <a href="index.html" aria-current="page">Задачи</a>
+  <a href="endings.html">Техника</a>
+  <a href="games.html">Мои партии</a>
+  <a href="stats.html">Статистика</a>
+</nav>
+<main class="layout">
+  <header class="task">
+    <div>
+      <h1 id="task-title">Загрузка…</h1>
+      <p id="task-side"></p>
+    </div>
+    <p id="clock" class="clock" role="timer" hidden></p>
+  </header>
+
+  <section class="board-area" aria-label="Доска">
+    <div class="board-box">
+      <div id="board"></div>
+      <div id="promotion" class="promotion" role="dialog" aria-label="Во что превратить пешку" hidden></div>
+    </div>
+  </section>
+
+  <section class="play" aria-label="Ход решения">
+    <p id="message" class="message" role="status"></p>
+    <div class="actions">
+      <button id="next" class="primary" hidden>Следующая</button>
+      <button id="hint">Подсказка</button>
+      <button id="solution">Решение</button>
+      <button id="skip">Пропустить</button>
+    </div>
+    <div id="review" hidden>
+      <div class="moves">
+        <button id="back" aria-label="Ход назад">‹</button>
+        <ol id="moves"></ol>
+        <button id="forward" aria-label="Ход вперёд">›</button>
+      </div>
+      <p id="about" class="muted"></p>
+    </div>
+  </section>
+
+  <details class="panel" id="panel">
+    <summary>Условия</summary>
+    <form id="settings">
+      <fieldset>
+        <legend>Мат во сколько ходов</legend>
+        <div class="chips" id="mates"></div>
+      </fieldset>
+      <fieldset>
+        <legend>Рейтинг задач</legend>
+        <div class="pair">
+          <label>от <select id="r-min"></select></label>
+          <label>до <select id="r-max"></select></label>
+        </div>
+      </fieldset>
+      <label class="row">Тип мата <select id="pattern"></select></label>
+      <label class="row">Какие задачи
+        <select id="pool">
+          <option value="new">Только новые</option>
+          <option value="all">Новые и решённые</option>
+          <option value="seen">Только решённые</option>
+        </select>
+      </label>
+      <label class="row">Время на задачу
+        <select id="timer">
+          <option value="0">Без лимита</option>
+          <option value="15">15 секунд</option>
+          <option value="30">30 секунд</option>
+          <option value="60">1 минута</option>
+          <option value="180">3 минуты</option>
+          <option value="300">5 минут</option>
+        </select>
+      </label>
+      <label class="check"><input type="checkbox" id="hide-length"> Не говорить, во сколько ходов мат</label>
+      <label class="check"><input type="checkbox" id="repeat"> Возвращать задачи с ошибками</label>
+      <p id="count" class="count" role="status"></p>
+    </form>
+  </details>
+</main>
+<noscript>Для тренажёра нужен JavaScript.</noscript>
+</body>
+</html>

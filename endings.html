@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#ffffff">
+<title>Доведи до мата</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="vendor/chessground.css">
+<link rel="stylesheet" href="css/style.css">
+<script type="module" src="js/page-endings.js"></script>
+</head>
+<body>
+<nav class="nav" aria-label="Разделы">
+  <a href="index.html">Задачи</a>
+  <a href="endings.html" aria-current="page">Техника</a>
+  <a href="games.html">Мои партии</a>
+  <a href="stats.html">Статистика</a>
+</nav>
+<main class="layout">
+  <header class="task">
+    <div>
+      <h1 id="task-title">Загрузка…</h1>
+      <p id="task-side"></p>
+    </div>
+  </header>
+
+  <section class="board-area" aria-label="Доска">
+    <div class="board-box">
+      <div id="board"></div>
+      <div id="promotion" class="promotion" role="dialog" aria-label="Во что превратить пешку" hidden></div>
+    </div>
+  </section>
+
+  <section class="play" aria-label="Игра">
+    <p id="message" class="message" role="status"></p>
+    <div class="actions">
+      <button id="again" class="primary" hidden>Новая позиция</button>
+      <button id="retry" hidden>Эта же ещё раз</button>
+      <button id="hint">Подсказка</button>
+      <button id="undo">Вернуть ход</button>
+      <button id="skip">Другая позиция</button>
+    </div>
+    <div id="review" hidden>
+      <div class="moves">
+        <button id="back" aria-label="Ход назад">‹</button>
+        <ol id="moves"></ol>
+        <button id="forward" aria-label="Ход вперёд">›</button>
+      </div>
+      <p id="about" class="muted"></p>
+    </div>
+  </section>
+
+  <details class="panel" id="panel">
+    <summary>Какими фигурами</summary>
+    <form id="settings">
+      <div class="sets" id="sets"></div>
+      <p id="how"></p>
+      <p id="result" class="muted"></p>
+    </form>
+  </details>
+</main>
+<noscript>Для тренажёра нужен JavaScript.</noscript>
+</body>
+</html>

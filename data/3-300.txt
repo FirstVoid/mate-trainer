@@ -1,0 +1,4 @@
+DkWsS|1r6/p1k5/8/4p3/4B1p1/4B3/P1P2PPP/3R2K1 w - -|d1d5 b8b1 e3c1 b1c1 d5d1 c1d1|399|0
+MwiSg|8/1p2nkb1/1r3p2/3P3p/7N/7Q/P3RPPP/2R4K w - -|c1c7 b6b1 c7c1 b1c1 e2e1 c1e1|399|0
+0FpFX|8/pkp5/3r1rp1/2Qp2bp/3P4/3R4/PPP3P1/1K2R3 w - -|e1e7 f6f1 e7e1 f1e1 d3d1 e1d1|399|0
+EGZeY|5r1k/3R2pp/1rp2pn1/4p3/p3P3/q1PP1Q2/3B1PPP/R5K1 w - -|a1a3 b6b1 d2c1 b1c1 f3d1 c1d1|399|0

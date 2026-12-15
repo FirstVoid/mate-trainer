@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#ffffff">
+<title>Статистика</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+<script type="module" src="js/page-stats.js"></script>
+</head>
+<body>
+<nav class="nav" aria-label="Разделы">
+  <a href="index.html">Задачи</a>
+  <a href="endings.html">Техника</a>
+  <a href="games.html">Мои партии</a>
+  <a href="stats.html" aria-current="page">Статистика</a>
+</nav>
+<main class="column">
+  <h1>Статистика</h1>
+  <dl class="figures" id="figures"></dl>
+
+  <section>
+    <h2>Задачи</h2>
+    <table>
+      <thead><tr><th scope="col">Мат</th><th scope="col">Задач</th><th scope="col">С первого раза</th><th scope="col">Среднее время</th></tr></thead>
+      <tbody id="by-mate"></tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>Типы мата, слабые сверху</h2>
+    <table id="pattern-table">
+      <thead><tr><th scope="col">Тип</th><th scope="col">Задач</th><th scope="col">С первого раза</th></tr></thead>
+      <tbody id="by-pattern"></tbody>
+    </table>
+    <p id="no-patterns" class="muted">Появятся, когда решишь задачи с именными матами.</p>
+  </section>
+
+  <section>
+    <h2>Техника</h2>
+    <table>
+      <thead><tr><th scope="col">Фигуры</th><th scope="col">Попыток</th><th scope="col">Мат</th><th scope="col">Лучший</th></tr></thead>
+      <tbody id="by-ending"></tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>Перенос прогресса</h2>
+    <p class="muted">Прогресс хранится только в этом браузере. Чтобы перенести его на другое устройство, сохрани файл и загрузи его там.</p>
+    <div class="actions">
+      <button id="export">Сохранить в файл</button>
+      <button id="import">Загрузить из файла</button>
+      <button id="reset" class="danger">Сбросить</button>
+    </div>
+    <p id="stats-message" role="status"></p>
+    <input type="file" id="import-file" accept="application/json,.json" hidden>
+  </section>
+</main>
+<noscript>Для тренажёра нужен JavaScript.</noscript>
+</body>
+</html>
