@@ -50,13 +50,18 @@
     <button id="cancel" type="button">Остановить</button>
   </div>
   <p id="list-message" role="status"></p>
-  <section id="found" hidden>
+  <section id="todo" hidden>
     <div class="found-head">
-      <h2 id="found-title"></h2>
+      <h2 id="todo-title"></h2>
       <button id="solve-all" class="primary">Решать</button>
     </div>
-    <ul id="items" class="items"></ul>
+    <div id="todo-items"></div>
   </section>
+  <details id="done" hidden>
+    <summary id="done-title"></summary>
+    <button id="redo-all">Перерешать все</button>
+    <div id="done-items"></div>
+  </details>
 </main>
 
 <main class="layout" id="solve-view" hidden>
@@ -78,9 +83,10 @@
     <p id="message" class="message" role="status"></p>
     <div class="actions">
       <button id="next" class="primary" hidden>Следующая</button>
+      <button id="restart" class="icon" aria-label="Начать заново" title="Начать заново"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v6h6M4.6 15a8 8 0 1 0 1.2-8.2L4 10"/></svg></button>
       <button id="hint">Подсказка</button>
       <button id="solution">Решение</button>
-      <button id="to-list">К списку</button>
+      <button id="to-list">Список</button>
     </div>
     <div id="review" hidden>
       <div class="moves">

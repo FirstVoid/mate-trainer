@@ -106,7 +106,8 @@ function render() {
   const done = phase === 'done';
   $('task-title').textContent = set.name;
   $('task-side').textContent = done || !line.last ? 'Ты играешь белыми. Поставь мат' : `Ход ${movesMade() + (phase === 'play' ? 1 : 0)}`;
-  $('again').hidden = $('retry').hidden = !done;
+  $('again').hidden = !done;
+  $('restart').disabled = !line.last;
   $('hint').hidden = $('undo').hidden = $('skip').hidden = done;
   $('hint').disabled = phase !== 'play';
   $('undo').disabled = phase !== 'play' || line.last < 2;
@@ -126,7 +127,7 @@ async function init() {
     el('input', { type: 'radio', name: 'set', value: s.id, checked: s === set }),
     el('span', { textContent: s.name }))));
   $('task-title').textContent = set.name;
-  $('hint').disabled = $('undo').disabled = $('skip').disabled = true;
+  $('restart').disabled = $('hint').disabled = $('undo').disabled = $('skip').disabled = true;
   say('Загружаю движок…');
   try {
     engine = await startEngine();
@@ -143,7 +144,7 @@ async function init() {
   });
   $('again').onclick = startNew;
   $('skip').onclick = startNew;
-  $('retry').onclick = () => start(startFen);
+  $('restart').onclick = () => start(startFen);
   $('hint').onclick = hint;
   $('undo').onclick = undo;
   set = findSet($('sets').querySelector('input:checked').value);

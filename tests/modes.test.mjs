@@ -6,7 +6,7 @@ import {
   DEFAULT_SETTINGS, WEAK, availability, emptyProgress, readProgress, recordResult, resolvePattern, weakness,
 } from '../js/core.js';
 import { SETS, outcome, randomPosition, recordEnding } from '../js/endgames.js';
-import { parseChesscom, parseLichess, parsePgn, sidesOf } from '../js/mygames.js';
+import { mergeItems, moveLimit, parseChesscom, parseLichess, parsePgn, sidesOf } from '../js/mygames.js';
 
 test('позиции для техники правильные и без мата в 1', () => {
   for (const set of SETS) {
@@ -99,4 +99,21 @@ test('партии Lichess и Chess.com приводятся к одному в�
   assert.deepEqual([cc.length, cc[0].id, cc[0].url], [1, 'chesscom:u1', 'https://www.chess.com/game/1']);
   assert.deepEqual(sidesOf(games[0], ' ANN '), ['w']);
   assert.deepEqual(sidesOf(games[0], 'нет такого'), ['w', 'b']);
+});
+
+test('решённые пропуски не появляются снова', () => {
+  const item = (id, fen, solved = false) => ({ id, fen, mate: 2, solved });
+  const known = [item('lichess:a:20', 'A w', true), item('lichess:a:21', 'B b')];
+  const found = [
+    item('lichess:a:20', 'A w'),      // тот же
+    item('lichess:a:24', 'C w'),      // та же ситуация ходом позже
+    item('pgn:x:20', 'A w'),          // та же партия, но текстом
+    item('lichess:a:40', 'D w'),      // новые
+    item('lichess:a:44', 'E w'),
+    item('lichess:b:20', 'F w'),
+  ];
+  const merged = mergeItems(known, found);
+  assert.deepEqual(merged.map((x) => x.fen), ['A w', 'B b', 'D w', 'E w', 'F w']);
+  assert.equal(merged[0].solved, true);
+  assert.deepEqual([moveLimit(2), moveLimit(8)], [8, 11]);
 });

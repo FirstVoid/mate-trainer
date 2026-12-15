@@ -6,7 +6,7 @@ import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { Chess } from '../vendor/chess.js';
 import { Line, uciParts } from '../js/core.js';
-import { Engine, parseInfo } from '../js/engine.js';
+import { Engine, parseInfo, parseMateLine } from '../js/engine.js';
 import { SETS, outcome, randomPosition } from '../js/endgames.js';
 import { findMissedMates, judgeMove } from '../js/mygames.js';
 
@@ -24,6 +24,9 @@ test('оценка читается, границы пропускаются', (
   assert.deepEqual(parseInfo('info depth 5 score cp 123 nodes 1'), { cp: 123 });
   assert.equal(parseInfo('info depth 5 score cp 123 lowerbound nodes 1'), null);
   assert.equal(parseInfo('info string hello'), null);
+  assert.deepEqual(parseMateLine('info depth 5 multipv 2 score mate 3 nodes 1 pv e2e4 e7e5'), { move: 'e2e4', mate: 3 });
+  assert.equal(parseMateLine('info depth 5 score mate -3 pv e2e4'), null);
+  assert.equal(parseMateLine('info depth 5 score cp 10 pv e2e4'), null);
 });
 
 test('движок находит мат, запросы идут по очереди', async () => {
@@ -58,6 +61,7 @@ test('пропущенный мат найден, сделанный — нет'
   assert.equal(missed.length, 1);
   assert.equal(missed[0].mate, 1);
   assert.equal(missed[0].played, 'd3');
+  assert.deepEqual(missed[0].solutions[0], { move: 'h5f7', mate: 1 });
   assert.equal(missed[0].number, 4);
   assert.deepEqual(missed[0].prev, ['g8', 'f6']);
   assert.deepEqual(await findMissedMates(game('e4 e5 Bc4 Nc6 Qh5 Nf6 Qxf7#'), ['w'], engine), []);
@@ -67,8 +71,25 @@ test('пропущенный мат найден, сделанный — нет'
 test('ход в своей позиции оценивается по оставшемуся мату', async () => {
   const start = '2r3k1/5ppp/8/8/8/8/4RPPP/4R1K1 w - - 0 1';
   const after = (san) => { const g = new Chess(start); g.move(san); return g.fen(); };
-  const good = await judgeMove(after('Re8+'), 1, engine);
+  const good = await judgeMove(after('Re8+'), 1, 1, engine);
   assert.deepEqual([good.ok, good.reply], [true, 'c8e8']);
-  assert.equal((await judgeMove(after('h3'), 1, engine)).ok, false);
-  assert.equal((await judgeMove(after('Re8+'), 0, engine)).ok, false);
+  assert.equal((await judgeMove(after('h3'), 1, 1, engine)).ok, false);
+  assert.equal((await judgeMove(after('Re8+'), 0, 1, engine)).ok, false);
+});
+
+test('находятся все решения, длинное тоже принимается', async () => {
+  const fen = '6k1/5ppp/8/8/8/8/Q7/R3R1K1 w - - 0 1';
+  const mates = await engine.findMates(fen, { within: 8 });
+  const inOne = new Chess(fen).moves({ verbose: true }).filter((m) => m.san.endsWith('#')).map((m) => m.lan).sort();
+  assert.ok(inOne.length > 1);
+  assert.deepEqual(mates.filter((x) => x.mate === 1).map((x) => x.move).sort(), inOne);
+  assert.ok(mates.length > inOne.length);
+  // Ход не лучший, но мат остаётся: принимаем и знаем, сколько ещё ходов.
+  const slow = mates.find((x) => x.mate > 1);
+  const g = new Chess(fen);
+  g.move(uciParts(slow.move));
+  const verdict = await judgeMove(g.fen(), 7, 0, engine);
+  assert.ok(verdict.ok && verdict.mate >= 1 && verdict.mate <= slow.mate - 1, JSON.stringify({ slow, verdict }));
+  // После поиска всех решений обычный запрос снова даёт один лучший ход.
+  assert.equal((await engine.analyse(fen, { movetime: 100 })).mate, 1);
 });

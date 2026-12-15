@@ -13,6 +13,7 @@ let attempt = null;
 let phase = 'loading';      // loading | busy | play | done | empty
 let recorded = false;       // итог этой попытки уже записан
 let touched = false;        // по задаче уже что-то сделали
+let replay = false;         // решает заново уже решённую: итог не меняется
 let repeating = false;      // задача пришла из повторения
 let hintLevel = 0;
 let startedAt = 0;
@@ -106,7 +107,7 @@ async function loadNext() {
 
   recent.add(puzzle.id);
   attempt = new Attempt(puzzle);
-  recorded = touched = false;
+  recorded = touched = replay = false;
   repeating = !!due;
   hintLevel = 0;
   phase = 'busy';
@@ -121,6 +122,22 @@ async function loadNext() {
   showBoard();
   startClock();
   renderButtons();
+}
+
+/** Возвращает задачу к началу. Записанный итог остаётся прежним. */
+function restart() {
+  run++;
+  board.cancelPromotion();
+  review.close();
+  if (phase === 'done') replay = true;
+  attempt = new Attempt(attempt.puzzle);
+  attempt.playNext();
+  hintLevel = 0;
+  phase = 'play';
+  say('');
+  renderTask();
+  renderButtons();
+  showBoard();
 }
 
 function showEmpty() {
@@ -168,7 +185,9 @@ async function finish() {
   review.open(attempt, `${[...names, `Рейтинг ${rating}`].join('. ')}. `,
     outLink(`https://lichess.org/training/${encodeURIComponent(puzzleId)}`, 'Открыть на Lichess'));
 
-  if (!clean) {
+  if (replay) {
+    say('Мат.', 'good');
+  } else if (!clean) {
     say(settings.repeat ? 'Мат. Задача с ошибкой, поэтому вернётся завтра.' : 'Мат, но не с первого раза.');
   } else {
     const entry = progress.due[puzzleId];
@@ -241,12 +260,14 @@ function renderTask() {
 function renderButtons() {
   const ended = phase === 'done' || phase === 'empty';
   $('next').hidden = !ended;
+  $('restart').hidden = phase === 'empty';
+  $('restart').disabled = !attempt || phase === 'loading' || (phase !== 'done' && attempt.last < 2);
   $('hint').hidden = $('solution').hidden = $('skip').hidden = ended;
   $('hint').disabled = phase !== 'play' || hintLevel >= 2;
   $('solution').disabled = phase !== 'play';
   $('skip').disabled = phase === 'loading';
   $('skip').textContent = recorded ? 'Следующая' : 'Пропустить';
-  if (!settings.timer || ended || (phase !== 'play' && !touched)) $('clock').hidden = true;
+  if (!settings.timer || ended || replay || (phase !== 'play' && !touched)) $('clock').hidden = true;
 }
 
 function renderCount() {
@@ -330,6 +351,7 @@ async function init() {
   $('next').onclick = loadNext;
   $('skip').onclick = loadNext;
   $('hint').onclick = hint;
+  $('restart').onclick = restart;
   $('solution').onclick = showSolution;
   store.onExternalChange(async () => {
     progress = await store.loadProgress();

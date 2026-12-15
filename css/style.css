@@ -19,7 +19,7 @@
 [hidden] { display: none !important; }
 html { scrollbar-gutter: stable; }
 body { margin: 0; background: var(--bg); color: var(--ink); }
-h1, h2, p, dl, dd, ol, ul, fieldset { margin: 0; padding: 0; }
+h1, h2, h3, p, dl, dd, ol, ul, fieldset { margin: 0; padding: 0; }
 fieldset { border: 0; min-width: 0; }
 
 .layout {
@@ -114,6 +114,13 @@ button.danger { color: var(--bad); }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .actions button { flex: 1 1 auto; padding: 0 10px; }
 
+.actions button.icon { flex: none; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; }
+.icon svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-width: 400px) {
+  .actions { gap: 6px; }
+  .actions button { padding: 0 6px; font-size: .95rem; }
+}
+
 .play { display: grid; gap: 12px; align-content: start; }
 .message { min-height: 2.9em; display: flex; align-items: center; }
 .message.good { color: var(--good); font-weight: 600; }
@@ -177,9 +184,12 @@ textarea { padding: 10px 14px; resize: vertical; }
 #progress { display: flex; align-items: center; gap: 12px; }
 progress { flex: 1; min-width: 0; height: 10px; accent-color: var(--accent); }
 .found-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+h3 { margin: 16px 0 4px; font-size: 1rem; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+#done { border-top: 1px solid var(--line); }
+#done[open] { padding-bottom: 8px; }
 .items { list-style: none; border-top: 1px solid var(--line); }
 .items li { border-bottom: 1px solid var(--line); }
 .items button { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; width: 100%; padding: 10px 0; border: 0; border-radius: 0; background: none; text-align: left; }
 .items button:hover strong { text-decoration: underline; }
 .items .muted { overflow-wrap: anywhere; }
-.items .state { flex: none; }
+.items .state { flex: none; text-align: right; }
