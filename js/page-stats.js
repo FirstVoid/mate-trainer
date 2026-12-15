@@ -43,9 +43,11 @@ async function replace(next, message) {
 }
 
 $('export').onclick = async () => {
-  const blob = new Blob([JSON.stringify(await store.loadProgress())], { type: 'application/json' });
-  const href = URL.createObjectURL(blob);
-  el('a', { href, download: `мат-прогресс-${dayKey()}.json` }).click();
+  const name = `мат-прогресс-${dayKey()}.json`;
+  const text = JSON.stringify(await store.loadProgress());
+  if (window.MateTrainerApp) return window.MateTrainerApp.saveFile(name, text);   // приложение для Android
+  const href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  el('a', { href, download: name }).click();
   setTimeout(() => URL.revokeObjectURL(href), 1000);
 };
 
