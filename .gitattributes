@@ -2,3 +2,4 @@
 *.bat text eol=crlf
 *.wasm binary
 vendor/** -diff
+*.apk binary

@@ -5,6 +5,7 @@
   "scripts": {
     "start": "node tools/server.mjs --open",
     "test": "node --test \"tests/*.test.mjs\"",
-    "data": "node tools/build-data.mjs"
+    "data": "node tools/build-data.mjs",
+    "apk": "node android/build.mjs"
   }
 }
