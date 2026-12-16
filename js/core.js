@@ -1,6 +1,7 @@
 // Чистая логика: подбор задач, проверка ходов, повторение, статистика.
 // Не трогает ни страницу, ни хранилище, поэтому легко тестируется.
 import { Chess } from '../vendor/chess.js';
+import { readMemory } from './bot.js';
 import { PATTERNS } from './patterns.js';
 
 export const RATING_MIN = 300;
@@ -22,6 +23,7 @@ export const DEFAULT_SETTINGS = {
 export const emptyProgress = () => ({
   version: 1, seen: {}, due: {}, days: {}, byMate: {}, byPattern: {},
   endings: {},                                        // «Техника»: { набор: {n, won, best} }
+  bot: {},                                            // что бот в Endgames о тебе помнит: { набор: память }
   games: { site: 'lichess', nick: '', checked: {}, items: [] },   // «Мои партии»
 });
 
@@ -163,12 +165,14 @@ export function streak(progress, now = new Date()) {
 
 const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 
+const readBot = (bot) => Object.fromEntries(Object.entries(bot).map(([set, memory]) => [set, readMemory(memory)]));
+
 /** Проверяет сохранённый или загруженный из файла прогресс. Вернёт null, если это не он. */
 export function readProgress(data) {
   if (!isObject(data) || data.version !== 1) return null;
   const blank = emptyProgress();
-  const { seen, due, days, byMate, byPattern = {}, endings = {}, games = blank.games } = data;
-  if (![seen, due, days, byMate, byPattern, endings, games].every(isObject)) return null;
+  const { seen, due, days, byMate, byPattern = {}, endings = {}, bot = {}, games = blank.games } = data;
+  if (![seen, due, days, byMate, byPattern, endings, bot, games].every(isObject)) return null;
   const okSeen = Object.values(seen).every((r) => isObject(r) && Array.isArray(r.p));
   const okDue = Object.values(due).every((d) => isObject(d) && typeof d.on === 'string'
     && Number.isInteger(d.step) && isObject(d.puzzle) && Array.isArray(d.puzzle.moves)
@@ -180,7 +184,7 @@ export function readProgress(data) {
   const okGames = typeof games.nick === 'string' && isObject(games.checked) && Array.isArray(games.items)
     && games.items.every((x) => isObject(x) && typeof x.id === 'string' && typeof x.fen === 'string' && Number.isInteger(x.mate));
   return okSeen && okDue && okCounts && okEndings && okGames
-    ? { version: 1, seen, due, days, byMate, byPattern, endings, games } : null;
+    ? { version: 1, seen, due, days, byMate, byPattern, endings, bot: readBot(bot), games } : null;
 }
 
 export function readSettings(data) {

@@ -1,6 +1,5 @@
 // Точные таблицы мата для раздела Endgames. Считает их tools/build-tables.mjs.
 // В таблице для каждой позиции с ходом чёрных записано: 1 + сколько ходов белым до мата; 0 — мата нет.
-import { Chess } from '../vendor/chess.js';
 
 /* Доску можно повернуть и отразить, поэтому чёрного короля хватает на 10 полях: a1–d1–d4. */
 const CORNER = new Map();
@@ -62,17 +61,6 @@ export class Tables {
       const men = at.men.map((s) => (s === from ? to : s));
       return { move: m.from + m.to, mate: at.bytes[tableIndex(at.black, white, men, at.pieces)] };
     }).filter((x) => x.mate).sort((a, b) => a.mate - b.mate);
-  }
-
-  /** Ответ чёрного короля: взять фигуру, если можно спастись, иначе тянуть как можно дольше. */
-  bestDefence(game, random = Math.random) {
-    const replies = game.moves({ verbose: true }).map((m) => {
-      const next = new Chess(m.after);
-      return { move: m.from + m.to, mate: this.winningMoves(next)[0]?.mate ?? Infinity };
-    });
-    const longest = Math.max(...replies.map((r) => r.mate));
-    const best = replies.filter((r) => r.mate === longest);
-    return best[Math.floor(random() * best.length)].move;
   }
 }
 

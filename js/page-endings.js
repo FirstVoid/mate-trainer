@@ -1,6 +1,7 @@
-// Страница «Техника»: поставь мат одинокому королю, который защищается по точной таблице.
+// Страница «Техника»: поставь мат одинокому королю, за которого играет бот.
 import { Chess } from '../vendor/chess.js';
 import { createBoard, createReview } from './board.js';
+import { Bot, TOP_LEVEL, adjustLevel, blunderKind, habit, readMemory, revisit } from './bot.js';
 import { SETS, findSet, outcome, randomPosition, recordEnding } from './endgames.js';
 import { rateMate, rateNoMate } from './rating.js';
 import { hintMove, loadTables } from './tablebase.js';
@@ -9,13 +10,20 @@ import { store } from './store.js';
 import { $, el, openOnDesktop, plural, say, wait } from './ui.js';
 
 const CHOICE = 'mate-trainer.ending';
+const HABITS = {
+  stalemate: 'It has noticed that you allow stalemate.',
+  hang: 'It has noticed that you leave pieces unprotected.',
+  slow: 'It has noticed that you often take the long way.',
+};
 
 let set = SETS[0];
 let tables = null;
+let bot = null;
 let line = null;
 let startFen = '';
 let phase = 'busy';        // busy | play | done
 let helped = false;        // была подсказка или возврат хода
+let hinted = false;        // этот ход подсказан: о тебе он ничего не говорит
 let run = 0;
 let progress;
 
@@ -30,16 +38,32 @@ function start(fen) {
   review.close();
   startFen = fen;
   line = new Line(fen);
-  helped = false;
+  bot.moves = [];
+  helped = hinted = false;
   phase = 'play';
   say('');
   render();
   showBoard();
 }
+const isWinning = (fen) => {
+  try { return tables.winningMoves(new Chess(fen)).length > 0; } catch { return false; }
+};
+/** Иногда начинает с позиции, похожей на ту, где ты ошибался. */
 function startNew() {
-  let fen;
-  do { fen = randomPosition(set); } while (!tables.winningMoves(new Chess(fen)).length);
+  bot = new Bot(tables, readMemory(progress.bot[set.id]));
+  let fen = revisit(bot.memory);
+  while (!fen || !isWinning(fen)) fen = randomPosition(set);
   start(fen);
+}
+
+/** Сохраняет прогресс вместе с тем, что бот узнал о тебе. */
+async function save(change = (p) => p) {
+  const { id } = set;
+  const { memory } = bot;
+  ({ progress } = await store.updateProgress((p) => {
+    const next = change(p);
+    return { ...next, bot: { ...next.bot, [id]: memory } };
+  }));
 }
 
 /** Меняет набор фигур: сначала загружает его таблицу, потом ставит позицию. */
@@ -50,7 +74,7 @@ async function choose(next) {
   phase = 'busy';
   board.cancelPromotion();
   review.close();
-  line = null;
+  line = bot = null;
   board.clear();
   render();
   say('Loading…');
@@ -64,13 +88,14 @@ async function choose(next) {
   if (id === run) startNew();
 }
 
-/** { rating, text } для хода белых; winning — выигрывающие ходы до него. */
+/** { rating, text, lost } для хода белых; winning — выигрывающие ходы до него. */
 function judge(winning, move) {
   const made = winning.find((x) => x.move === move);
   if (!winning.length) return {};
-  if (!made) return { rating: rateNoMate(null), text: 'The win is gone: this is a draw now.' };
+  if (!made) return { lost: 0, rating: rateNoMate(null), text: 'The win is gone: this is a draw now.' };
   const lost = made.mate - winning[0].mate;
   return {
+    lost,
     rating: rateMate(lost, { sacrifice: false, quiet: false }),
     text: lost ? `${plural(lost, 'move')} slower than the best one.` : `Mate in ${made.mate - 1} from here.`,
   };
@@ -80,26 +105,50 @@ async function onMove(from, to, promotion) {
   if (phase !== 'play') return;
   const id = run;
   const winning = tables.winningMoves(line.game);
+  const fen = line.game.fen();
   line.play({ from, to, promotion });
   phase = 'busy';
   say('');
   render();
   showBoard();
-  const { rating = null, text = '' } = judge(winning, from + to);
+  const { rating = null, text = '', lost } = judge(winning, from + to);
+  const tone = rating === 'blunder' ? 'bad' : '';
   if (rating) {
     line.rate(rating);
     showBoard();
-    say(text, rating === 'blunder' ? 'bad' : '', rating);
+    say(text, tone, rating);
+    if (!hinted) {
+      bot.remember(fen, { lost, kind: rating === 'blunder' ? blunderKind(line.game) : null });
+      await save();
+      if (id !== run) return;
+    }
   }
+  hinted = false;
   if (await finishIfOver()) return;
 
-  await wait(700);
+  // Чем больше стоящих ответов, тем дольше бот выбирает.
+  const { move, options } = bot.choose(line.game, line.history);
+  await wait(500 + 200 * Math.min(options, 5));
   if (id !== run) return;
-  line.play(uciParts(tables.bestDefence(line.game)));
+  line.play(uciParts(move));
   phase = 'play';
   if (await finishIfOver()) return;
   render();
   showBoard();
+  const position = (h) => h.fen.split(' ', 2).join(' ');
+  const times = line.history.filter((h) => position(h) === position(line.history.at(-1))).length;
+  if (times === 2) say(`${text} This position came up twice. A third time is a draw.`.trim(), tone, rating);
+}
+
+/** Что бот запомнил о твоей игре в этой партии. */
+function recap() {
+  const { total, best, lost, blunders } = bot.summary();
+  if (!total) return '';
+  return [
+    `${best} of your ${plural(total, 'move')} ${best === 1 ? 'was' : 'were'} the best.`,
+    lost ? `Slower moves cost you ${plural(lost, 'move')}.` : '',
+    blunders ? `Moves that gave up the win: ${blunders}.` : '',
+  ].filter(Boolean).join(' ');
 }
 
 async function finishIfOver() {
@@ -110,15 +159,20 @@ async function finishIfOver() {
   phase = 'done';
   showBoard();
   const before = progress.endings[set.id]?.best ?? null;
-  ({ progress } = await store.updateProgress((p) => recordEnding(p, set.id, { won: end.won, moves, clean: !helped })));
+  const { level } = bot;
+  const clean = !helped && level === TOP_LEVEL;
+  bot.memory = adjustLevel(bot.memory, { won: end.won, helped, lost: bot.summary().lost, moves });
+  const shift = bot.level - level;
+  await save((p) => recordEnding(p, set.id, { won: end.won, moves, clean }));
   if (id !== run) return true;
   render();
-  review.open(line);
+  const next = shift ? ` The bot will be ${shift > 0 ? 'stronger' : 'easier'} next time.` : '';
+  review.open(line, recap());
   if (!end.won) {
-    say(end.text, 'bad');
+    say(end.text + next, 'bad');
   } else {
-    const best = !helped && (before === null || moves < before);
-    say(`Checkmate in ${plural(moves, 'move')}.${helped ? ' You had help, so it does not count as a record.' : best ? ' That is your best result.' : ''}`, 'good');
+    const best = clean && (before === null || moves < before);
+    say(`Checkmate in ${plural(moves, 'move')}.${helped ? ' You had help, so it does not count as a record.' : best ? ' That is your best result.' : ''}${next}`, 'good');
   }
   $('again').focus({ preventScroll: true });
   return true;
@@ -127,7 +181,7 @@ async function finishIfOver() {
 function hint() {
   const best = hintMove(tables, line.game);
   if (!best) return say('There is no forced mate from here any more.');
-  helped = true;
+  helped = hinted = true;
   showBoard();
   board.arrow(best.slice(0, 2), best.slice(2, 4));
   say('This is the best move.');
@@ -137,6 +191,7 @@ function undo() {
   helped = true;
   line.undo();
   line.undo();
+  hinted = false;
   say('');
   render();
   showBoard();
@@ -145,7 +200,7 @@ function undo() {
 function render() {
   const done = phase === 'done';
   $('task-title').textContent = set.name;
-  $('task-side').textContent = done || !line?.last ? 'You play White. Deliver mate' : `Move ${movesMade() + (phase === 'play' ? 1 : 0)}`;
+  $('task-side').textContent = phase === 'busy' && line ? 'The bot is thinking…' : done || !line?.last ? 'You play White. Deliver mate' : `Move ${movesMade() + 1}`;
   $('again').hidden = !done;
   $('restart').disabled = !line?.last;
   $('hint').hidden = $('undo').hidden = $('skip').hidden = done;
@@ -154,7 +209,9 @@ function render() {
   $('how').textContent = set.how;
   const r = progress.endings[set.id];
   $('result').textContent = [
-    r?.best ? `Your best result: ${plural(r.best, 'move')}.` : '',
+    bot ? `Bot level: ${bot.level + 1} of ${TOP_LEVEL + 1}.` : '',
+    bot ? HABITS[habit(bot.memory)] ?? '' : '',
+    r?.best ? `Your best result: ${plural(r.best, 'move')} (records count at level ${TOP_LEVEL + 1}).` : '',
     set.limit ? `With perfect play, ${plural(set.limit, 'move')} are enough from any position.` : '',
   ].join(' ').trim();
 }

@@ -1,4 +1,4 @@
-// Точные таблицы раздела Endgames: подсказки ведут к мату, соперник защищается как можно дольше.
+// Точные таблицы раздела Endgames: подсказки ведут к мату, даже против самой упорной защиты.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -12,6 +12,13 @@ const open = (set) => new Tables(Object.fromEntries(partsOf(set.pieces)
   .map((x) => [x, gunzipSync(readFileSync(new URL(`../${tableFile(x)}`, import.meta.url)))])));
 const tables = Object.fromEntries(SETS.map((s) => [s.id, open(s)]));
 
+/** Самая упорная защита: ход, после которого до мата дальше всего. */
+function longestDefence(t, game) {
+  return game.moves({ verbose: true }).map((m) => ({
+    move: m.from + m.to, mate: t.winningMoves(new Chess(m.after))[0]?.mate ?? Infinity,
+  })).sort((a, b) => b.mate - a.mate)[0].move;
+}
+
 test('по подсказкам мат ставится всегда, ровно за обещанное число ходов и без повторений', () => {
   for (const set of SETS) {
     for (let i = 0; i < 40; i++) {
@@ -23,7 +30,7 @@ test('по подсказкам мат ставится всегда, ровно
         assert.equal(tables[set.id].winningMoves(line.game)[0].mate, left);
         line.play(uciParts(hintMove(tables[set.id], line.game)));
         left--;
-        if (left) line.play(uciParts(tables[set.id].bestDefence(line.game)));
+        if (left) line.play(uciParts(longestDefence(tables[set.id], line.game)));
       }
       assert.ok(line.game.isCheckmate(), `${set.id}: ${line.history[0].fen}`);
       assert.equal(left, 0);
@@ -35,11 +42,6 @@ test('если взяли одну ладью, мат ставится втор�
   const game = new Chess('8/8/8/4k3/8/8/8/R3K3 w - - 0 1');
   assert.ok(tables.RR.winningMoves(game)[0].mate > 5);
   assert.deepEqual(tables.BB.winningMoves(new Chess('8/8/8/4k3/8/8/8/B3K3 w - - 0 1')), []);
-});
-
-test('соперник берёт фигуру, если это спасает', () => {
-  // Слон под боем у короля и ничем не защищён.
-  assert.equal(tables.BN.bestDefence(new Chess('8/1k6/B7/8/8/8/8/N3K3 b - - 0 1')), 'b7a6');
 });
 
 test('подсказка обходит третье повторение', () => {

@@ -68,7 +68,7 @@ $('import-file').onchange = async (event) => {
 };
 
 $('reset').onclick = () => {
-  if (confirm('Delete all stats, solved puzzles and your games? You can only get them back from a saved file.')) {
+  if (confirm('Delete all stats, solved puzzles, your games and what the bot has learned? You can only get them back from a saved file.')) {
     replace(emptyProgress(), 'Progress reset.');
   }
 };
