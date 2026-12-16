@@ -1,5 +1,10 @@
 .claude/
 node_modules/
 *.zst
-android/build/
 android/signing*
+*.apk
+android/.gradle/
+android/.idea/
+android/build/
+android/app/build/
+android/local.properties

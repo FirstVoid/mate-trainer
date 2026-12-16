@@ -1,0 +1,53 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Ключ подписи лежит только на компьютере автора. Без него соберётся неподписанный APK.
+def keyFile = rootProject.file('signing.p12')
+def passwordFile = rootProject.file('signing-password.txt')
+
+android {
+    namespace = 'io.github.firstvoid.matetrainer'
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = 'io.github.firstvoid.matetrainer'
+        minSdk = 26
+        targetSdk = 35
+        // Перед выпуском новой версии увеличить versionCode.
+        versionCode = 2
+        versionName = '2'
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    signingConfigs {
+        if (keyFile.exists() && passwordFile.exists()) {
+            release {
+                storeFile = keyFile
+                storeType = 'PKCS12'
+                storePassword = passwordFile.text.trim()
+                keyAlias = 'mate-trainer'
+                keyPassword = storePassword
+            }
+        }
+    }
+    buildTypes {
+        release {
+            signingConfig = signingConfigs.findByName('release')
+        }
+    }
+    lint {
+        checkReleaseBuilds = false
+    }
+}
+
+// Готовый APK кладём в корень проекта.
+tasks.matching { it.name == 'assembleRelease' }.configureEach {
+    def built = layout.buildDirectory.file('outputs/apk/release/app-release.apk')
+    def target = rootProject.file('../mate-trainer.apk').toPath()
+    doLast {
+        java.nio.file.Files.copy(built.get().asFile.toPath(), target, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+    }
+}
