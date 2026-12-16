@@ -1,5 +1,6 @@
 // «Мои партии»: загрузка с Lichess и Chess.com, разбор PGN, поиск пропущенных матов.
 import { Chess } from '../vendor/chess.js';
+import { evaluate } from './rating.js';
 
 export const MAX_MATE = 8;
 /** Меняется, когда поиск становится лучше: старые партии при загрузке проверятся заново. */
@@ -23,8 +24,8 @@ export function parseLichess(text) {
       id: `lichess:${g.id}`,
       url: `https://lichess.org/${g.id}`,
       date: new Date(g.createdAt).toISOString().slice(0, 10),
-      white: g.players.white.user?.name ?? 'Компьютер',
-      black: g.players.black.user?.name ?? 'Компьютер',
+      white: g.players.white.user?.name ?? 'Computer',
+      black: g.players.black.user?.name ?? 'Computer',
       moves: g.moves.split(' '),
     }));
 }
@@ -41,8 +42,8 @@ function readPgn(pgn, id, url) {
     id: id ?? `pgn:${hash(`${h.White}|${h.Black}|${h.Date}|${moves.join(' ')}`)}`,
     url: httpsOnly(url ?? h.Link ?? h.Site),
     date: /^\d{4}\.\d\d\.\d\d$/.test(h.Date ?? '') ? h.Date.replaceAll('.', '-') : '',
-    white: known(h.White) || 'Белые',
-    black: known(h.Black) || 'Чёрные',
+    white: known(h.White) || 'White',
+    black: known(h.Black) || 'Black',
     moves,
   };
 }
@@ -64,11 +65,11 @@ async function get(url, options) {
   try {
     response = await fetch(url, options);
   } catch {
-    throw new Error('Сайт не отвечает. Проверь интернет и попробуй ещё раз.');
+    throw new Error('The site is not responding. Check your connection and try again.');
   }
-  if (response.status === 404) throw new Error('Такого игрока нет. Проверь ник.');
-  if (response.status === 429) throw new Error('Слишком много запросов. Подожди минуту и повтори.');
-  if (!response.ok) throw new Error(`Сайт вернул ошибку ${response.status}. Попробуй позже.`);
+  if (response.status === 404) throw new Error('No such player. Check the username.');
+  if (response.status === 429) throw new Error('Too many requests. Wait a minute and try again.');
+  if (!response.ok) throw new Error(`The site returned error ${response.status}. Try again later.`);
   return response;
 }
 
@@ -173,11 +174,9 @@ export const moveLimit = (mate) => Math.max(MAX_MATE, mate + 3);
 
 /**
  * Проверяет ход: подходит любой, после которого мат ставится не дольше чем за left ходов.
- * best — сколько ходов осталось бы после лучшего хода: найдя такой мат, движок дальше не ищет.
- * Возвращает { ok, mate, reply }: сколько ходов осталось до мата (null — мата нет) и ответ соперника.
+ * Возвращает { ok, mate, cp, reply }, остальное — как в evaluate().
  */
 export async function judgeMove(fen, left, best, engine) {
-  const r = await engine.analyse(fen, { movetime: 2000, mateWithin: Math.max(best, 1), minTime: 200 });
-  const mate = r.mate < 0 ? -r.mate : null;
-  return { ok: mate !== null && mate <= left, mate, reply: r.best };
+  const result = await evaluate(fen, best, engine);
+  return { ...result, ok: result.mate !== null && result.mate <= left };
 }

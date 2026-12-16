@@ -30,13 +30,13 @@ createServer(async (req, res) => {
     res.end(body);
   } catch {
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-    res.end('Не найдено');
+    res.end('Not found');
   }
 }).on('error', (e) => {
   if (e.code !== 'EADDRINUSE') throw e;
-  console.log(`Порт ${PORT} занят: скорее всего, тренажёр уже запущен. ${url}`);
+  console.log(`Port ${PORT} is busy: the trainer is probably already running. ${url}`);
   open();
 }).listen(PORT, 'localhost', () => {
-  console.log(`Тренажёр работает: ${url}\nЧтобы остановить, закройте это окно.`);
+  console.log(`The trainer is running: ${url}\nClose this window to stop it.`);
   open();
 });

@@ -1,22 +1,30 @@
 // Мелочи, общие для всех страниц.
+import { RATINGS } from './rating.js';
+
 export const $ = (id) => document.getElementById(id);
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export const number = new Intl.NumberFormat('ru-RU');
-const rules = new Intl.PluralRules('ru');
-export const plural = (n, one, few, many) => {
-  const form = rules.select(n);
-  return `${number.format(n)} ${form === 'one' ? one : form === 'few' ? few : many}`;
-};
-export const inMoves = (n) => plural(n, 'ход', 'хода', 'ходов');
+export const number = new Intl.NumberFormat('en');
+export const plural = (n, word) => `${number.format(n)} ${word}${n === 1 ? '' : 's'}`;
 export const percent = (part, all) => (all ? `${Math.round((part / all) * 100)}%` : '–');
 export const duration = (ms) => {
   const s = Math.max(1, Math.round(ms / 1000));
-  return s < 60 ? `${s} с` : `${Math.floor(s / 60)} мин ${s % 60} с`;
+  return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`;
 };
 
-export function say(text, tone = '') {
-  $('message').textContent = text;
+/** Значок оценки хода: цветной кружок со знаком. */
+export function badge(rating) {
+  const { mark, color } = RATINGS[rating];
+  const node = el('span', { className: 'rating', textContent: mark });
+  node.style.background = color;
+  node.ariaHidden = 'true';
+  return node;
+}
+
+/** Сообщение под доской. С rating перед текстом стоит оценка хода. */
+export function say(text, tone = '', rating = null) {
+  const parts = rating ? [badge(rating), el('span', {}, el('strong', { textContent: `${RATINGS[rating].name}. ` }), text)] : [text];
+  $('message').replaceChildren(...parts);
   $('message').className = `message ${tone}`;
 }
 

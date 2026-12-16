@@ -1,4 +1,5 @@
 // Страница «Задачи»: найди мат по выбранным условиям.
+import { Chess } from '../vendor/chess.js';
 import { createBoard, createReview } from './board.js';
 import { PATTERNS, patternName } from './patterns.js';
 import { store } from './store.js';
@@ -6,6 +7,8 @@ import {
   Attempt, RATING_MAX, RATING_MIN, REPEAT_DAYS, WEAK, availability, dueList, parseChunk,
   pickChunk, pickPuzzle, recordResult, resolvePattern,
 } from './core.js';
+import { startEngine } from './engine.js';
+import { NO_MATE_TEXT, evaluate, rateMate, rateNoMate } from './rating.js';
 import { $, duration, el, number, openOnDesktop, outLink, plural, say, wait } from './ui.js';
 
 let settings, progress, index;
@@ -18,7 +21,13 @@ let repeating = false;      // задача пришла из повторени
 let hintLevel = 0;
 let startedAt = 0;
 let clockId = 0;
+let enginePromise = null;   // движок нужен только для оценки неверных ходов
 let run = 0;                // номер задачи: отменяет отложенные действия прошлой
+const GOOD_TEXT = {
+  brilliant: 'A sacrifice that leads to mate. Keep going.',
+  great: 'A quiet move that leads to mate. Keep going.',
+  best: 'Keep going.',
+};
 const recent = new Set();   // показанные и пропущенные в этом сеансе
 const chunks = new Map();
 
@@ -28,33 +37,59 @@ const showBoard = () => board.show(attempt, { side: attempt.solver, live: phase 
 
 /* ---------- ход тренировки ---------- */
 
+/** Оценивает неверный ход. Без движка вернёт null: тогда хватит обычного сообщения. */
+async function judgeWrong(fen, parts, left) {
+  const game = new Chess(fen);
+  game.move(parts);
+  if (game.isGameOver()) return { rating: rateNoMate(null), mate: null };
+  const engine = await enginePromise;
+  if (!engine) return null;
+  const { mate, cp } = await evaluate(game.fen(), left - 1, engine, { movetime: 700, minTime: 0 });
+  // Ход всё равно не подошёл, поэтому выше «excellent» не оцениваем.
+  return { mate, rating: mate === null ? rateNoMate(cp) : rateMate(Math.max(1, mate - (left - 1))) };
+}
+
 async function onMove(from, to, promotion) {
   if (phase !== 'play') return;
   const id = run;
   touched = true;
+  const fen = attempt.game.fen();
+  const { left } = attempt;
+  const shown = hintLevel > 1;
   const result = attempt.tryMove(from, to, promotion);
 
   if (result === 'wrong') {
     const first = !recorded;
+    const after = first && settings.repeat ? 'Try again. The puzzle will come back tomorrow.' : 'Try again.';
     phase = 'busy';
     fail();
-    say(first && settings.repeat
-      ? 'Этот ход не ведёт к мату. Задача вернётся завтра, а пока попробуй ещё раз.'
-      : 'Этот ход не ведёт к мату. Попробуй ещё раз.', 'bad');
-    await wait(550);
+    renderButtons();
+    say(`That is not the move. ${after}`, 'bad');
+    const [verdict] = await Promise.all([
+      Promise.race([judgeWrong(fen, { from, to, promotion }, left), wait(3000)]), wait(550),
+    ]);
     if (id !== run) return;
+    if (verdict) {
+      board.badge(to, verdict.rating);
+      const why = verdict.mate === null ? NO_MATE_TEXT[verdict.rating] : 'It mates, but there is a faster way.';
+      say(`${why} Try again.`, 'bad', verdict.rating);
+      await wait(900);
+      if (id !== run) return;
+    }
     phase = 'play';
     renderButtons();
     return showBoard();
   }
+  const rating = rateMate(0, { fen, move: from + to + (promotion ?? ''), sacrifice: !shown, quiet: !shown });
+  attempt.rate(rating);
   if (result === 'mate') return finish();
 
   phase = 'busy';
   hintLevel = 0;
   showBoard();
   renderButtons();
-  say('Верно. Продолжай.', 'good');
-  await wait(400);
+  say(GOOD_TEXT[rating], 'good', rating);
+  await wait(800);
   if (id !== run) return;
   attempt.playNext();
   phase = 'play';
@@ -99,7 +134,7 @@ async function loadNext() {
     if (id !== run) return;
     console.error(error);
     phase = 'empty';
-    say('Не удалось загрузить задачи. Проверь, что сайт запущен, и нажми «Следующая».', 'bad');
+    say('Could not load puzzles. Check your connection and press Next.', 'bad');
     return renderButtons();
   }
   if (id !== run) return;
@@ -144,11 +179,11 @@ function showEmpty() {
   attempt = null;
   phase = 'empty';
   board.clear();
-  $('task-title').textContent = 'Задач нет';
+  $('task-title').textContent = 'No puzzles';
   $('task-side').textContent = '';
   say(settings.pool === 'seen'
-    ? 'По этим условиям ты ещё ничего не решал. Выбери другие задачи.'
-    : 'Под эти условия ничего не подходит. Расширь рейтинг или выбери другой тип мата.');
+    ? 'You have not solved anything with these settings yet. Choose other puzzles.'
+    : 'Nothing matches these settings. Widen the rating range or choose another mate pattern.');
   renderButtons();
 }
 
@@ -160,7 +195,7 @@ async function save(clean) {
   const update = await store.updateProgress((p) => recordResult(p, puzzle, result));
   progress = update.progress;
   renderCount();
-  if (!update.saved) $('count').textContent = 'Браузер не даёт сохранить прогресс. Сохрани его в файл на странице «Статистика».';
+  if (!update.saved) $('count').textContent = 'Your browser is blocking saved progress. Save it to a file on the Stats page.';
 }
 
 function fail() {
@@ -182,19 +217,19 @@ async function finish() {
 
   const { patterns, rating, id: puzzleId } = attempt.puzzle;
   const names = patterns.map(patternName).filter(Boolean);
-  review.open(attempt, `${[...names, `Рейтинг ${rating}`].join('. ')}. `,
-    outLink(`https://lichess.org/training/${encodeURIComponent(puzzleId)}`, 'Открыть на Lichess'));
+  review.open(attempt, `${[...names, `Rating ${rating}`].join('. ')}. `,
+    outLink(`https://lichess.org/training/${encodeURIComponent(puzzleId)}`, 'Open on Lichess'));
 
   if (replay) {
-    say('Мат.', 'good');
+    say('Checkmate.', 'good');
   } else if (!clean) {
-    say(settings.repeat ? 'Мат. Задача с ошибкой, поэтому вернётся завтра.' : 'Мат, но не с первого раза.');
+    say(settings.repeat ? 'Checkmate. You made a mistake, so it will come back tomorrow.' : 'Checkmate, but not on the first try.');
   } else {
     const entry = progress.due[puzzleId];
     const later = !repeating ? ''
-      : entry ? ` Следующий повтор через ${plural(REPEAT_DAYS[entry.step], 'день', 'дня', 'дней')}.`
-        : ' Больше не вернётся.';
-    say(`Мат с первого раза за ${duration(ms)}.${later}`, 'good');
+      : entry ? ` Next review in ${plural(REPEAT_DAYS[entry.step], 'day')}.`
+        : ' It will not come back.';
+    say(`Checkmate on the first try in ${duration(ms)}.${later}`, 'good');
   }
   $('next').focus({ preventScroll: true });
 }
@@ -206,7 +241,7 @@ async function showSolution() {
   fail();
   phase = 'busy';
   renderButtons();
-  say('Смотри решение.');
+  say('Watch the solution.');
   while (!attempt.finished && attempt.expected) {
     attempt.playNext();
     showBoard();
@@ -222,7 +257,7 @@ function hint() {
   hintLevel++;
   const { expected } = attempt;
   board.arrow(expected.slice(0, 2), hintLevel > 1 ? expected.slice(2, 4) : undefined);
-  say(hintLevel === 1 ? 'Ходит эта фигура. Ещё одна подсказка покажет куда.' : 'Вот нужный ход.');
+  say(hintLevel === 1 ? 'This piece moves. One more hint shows where.' : 'This is the move.');
   renderButtons();
 }
 
@@ -241,7 +276,7 @@ function startClock() {
     touched = true;
     fail();
     renderButtons();
-    say('Время вышло. Найди мат без спешки или посмотри решение.', 'bad');
+    say('Time is up. Find the mate at your own pace or watch the solution.', 'bad');
   };
   clockId = setInterval(tick, 200);
   tick();
@@ -252,9 +287,9 @@ function startClock() {
 function renderTask() {
   if (!attempt) return;
   const hidden = settings.hideLength && phase !== 'done';
-  $('task-title').textContent = hidden ? 'Найди мат' : `Мат в ${attempt.length}`;
-  const side = attempt.solver === 'white' ? 'Ход белых' : 'Ход чёрных';
-  $('task-side').textContent = repeating ? `${side}. Повтор ошибки` : side;
+  $('task-title').textContent = hidden ? 'Find the mate' : `Mate in ${attempt.length}`;
+  const side = attempt.solver === 'white' ? 'White to play' : 'Black to play';
+  $('task-side').textContent = repeating ? `${side}. Reviewing a mistake` : side;
 }
 
 function renderButtons() {
@@ -266,15 +301,15 @@ function renderButtons() {
   $('hint').disabled = phase !== 'play' || hintLevel >= 2;
   $('solution').disabled = phase !== 'play';
   $('skip').disabled = phase === 'loading';
-  $('skip').textContent = recorded ? 'Следующая' : 'Пропустить';
+  $('skip').textContent = recorded ? 'Next' : 'Skip';
   if (!settings.timer || ended || replay || (phase !== 'play' && !touched)) $('clock').hidden = true;
 }
 
 function renderCount() {
   const n = availability(index, settings, progress).reduce((s, c) => s + c.n, 0);
   const due = settings.repeat ? dueList(progress).length : 0;
-  $('count').textContent = `Подходит ${plural(n, 'задача', 'задачи', 'задач')}`
-    + (due ? `, сначала повтор: ${number.format(due)}` : '');
+  $('count').textContent = `${plural(n, 'puzzle')} available`
+    + (due ? `, ${number.format(due)} to review first` : '');
 }
 
 function renderPatterns() {
@@ -284,7 +319,7 @@ function renderPatterns() {
     const n = fits.reduce((s, c) => s + (c.patterns[i] ?? 0), 0);
     return new Option(`${name} (${number.format(n)})`, i);
   });
-  $('pattern').replaceChildren(new Option('Любой', -1), new Option('Мои слабые места', WEAK), ...options);
+  $('pattern').replaceChildren(new Option('Any', -1), new Option('My weak spots', WEAK), ...options);
   $('pattern').value = settings.pattern;
 }
 
@@ -341,8 +376,8 @@ async function init() {
     index = await response.json();
   } catch (error) {
     console.error(error);
-    $('task-title').textContent = 'Нет данных';
-    say('Не удалось загрузить список задач. Обнови страницу.', 'bad');
+    $('task-title').textContent = 'No data';
+    say('Could not load the puzzle list. Refresh the page.', 'bad');
     return;
   }
   renderSettings();
@@ -357,6 +392,7 @@ async function init() {
     progress = await store.loadProgress();
     renderCount();
   });
-  loadNext();
+  await loadNext();
+  enginePromise = startEngine().catch((error) => { console.error(error); return null; });
 }
 init();

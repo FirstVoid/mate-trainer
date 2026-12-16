@@ -3,7 +3,7 @@ import { dayKey, emptyProgress, readProgress, streak, weakness } from './core.js
 import { SETS } from './endgames.js';
 import { PATTERNS } from './patterns.js';
 import { store } from './store.js';
-import { $, duration, el, inMoves, number, percent, plural } from './ui.js';
+import { $, duration, el, number, percent, plural } from './ui.js';
 
 const row = (cells) => el('tr', {}, ...cells.map((text) => el('td', { textContent: text })));
 
@@ -13,15 +13,15 @@ async function render() {
   const all = rows.reduce((s, r) => s + r.n, 0);
   const clean = rows.reduce((s, r) => s + r.clean, 0);
   $('figures').replaceChildren(...[
-    ['сегодня', number.format(p.days[dayKey()]?.n ?? 0)],
-    ['всего', number.format(all)],
-    ['с первого раза', percent(clean, all)],
-    ['дней подряд', number.format(streak(p))],
+    ['today', number.format(p.days[dayKey()]?.n ?? 0)],
+    ['total', number.format(all)],
+    ['first try', percent(clean, all)],
+    ['day streak', number.format(streak(p))],
   ].map(([name, value]) => el('div', {}, el('dt', { textContent: name }), el('dd', { textContent: value }))));
 
   $('by-mate').replaceChildren(...[1, 2, 3, 4, 5].map((m) => {
     const r = p.byMate[m] ?? { n: 0, clean: 0, ms: 0 };
-    return row([m === 5 ? 'в 5+' : `в ${m}`, number.format(r.n), percent(r.clean, r.n), r.clean ? duration(r.ms / r.clean) : '–']);
+    return row([m === 5 ? 'in 5+' : `in ${m}`, number.format(r.n), percent(r.clean, r.n), r.clean ? duration(r.ms / r.clean) : '–']);
   }));
 
   const patterns = PATTERNS.map(([, name], i) => ({ name, r: p.byPattern[i], weak: weakness(p, i) }))
@@ -32,18 +32,18 @@ async function render() {
 
   $('by-ending').replaceChildren(...SETS.map((s) => {
     const r = p.endings[s.id] ?? { n: 0, won: 0, best: null };
-    return row([s.name, number.format(r.n), percent(r.won, r.n), r.best ? inMoves(r.best) : '–']);
+    return row([s.name, number.format(r.n), percent(r.won, r.n), r.best ? plural(r.best, 'move') : '–']);
   }));
 }
 
 async function replace(next, message) {
   const { saved } = await store.updateProgress(() => next);
-  $('stats-message').textContent = saved ? message : 'Браузер не даёт сохранить прогресс.';
+  $('stats-message').textContent = saved ? message : 'Your browser is blocking saved progress.';
   render();
 }
 
 $('export').onclick = async () => {
-  const name = `мат-прогресс-${dayKey()}.json`;
+  const name = `mate-progress-${dayKey()}.json`;
   const text = JSON.stringify(await store.loadProgress());
   if (window.MateTrainerApp) return window.MateTrainerApp.saveFile(name, text);   // приложение для Android
   const href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
@@ -59,17 +59,17 @@ $('import-file').onchange = async (event) => {
   try { next = readProgress(JSON.parse(await file.text())); } catch { /* не JSON */ }
   event.target.value = '';
   if (!next) {
-    $('stats-message').textContent = 'Это не файл прогресса тренажёра.';
+    $('stats-message').textContent = 'This is not a progress file from this trainer.';
     return;
   }
-  if (confirm(`В файле ${plural(Object.keys(next.seen).length, 'задача', 'задачи', 'задач')}. Заменить им текущий прогресс?`)) {
-    replace(next, 'Прогресс загружен.');
+  if (confirm(`The file has ${plural(Object.keys(next.seen).length, 'puzzle')}. Replace your current progress with it?`)) {
+    replace(next, 'Progress loaded.');
   }
 };
 
 $('reset').onclick = () => {
-  if (confirm('Удалить всю статистику, список решённых задач и свои партии? Вернуть их можно будет только из сохранённого файла.')) {
-    replace(emptyProgress(), 'Прогресс сброшен.');
+  if (confirm('Delete all stats, solved puzzles and your games? You can only get them back from a saved file.')) {
+    replace(emptyProgress(), 'Progress reset.');
   }
 };
 

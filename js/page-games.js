@@ -4,9 +4,10 @@ import { startEngine } from './engine.js';
 import {
   MAX_MATE, SCAN_VERSION, fetchGames, findMissedMates, gameOf, judgeMove, mergeItems, moveLimit, parsePgn, sidesOf,
 } from './mygames.js';
-import { Line, ruSan, uciParts } from './core.js';
+import { NO_MATE_TEXT, rateMate, rateNoMate } from './rating.js';
+import { Line, uciParts } from './core.js';
 import { store } from './store.js';
-import { $, el, inMoves, outLink, say, wait } from './ui.js';
+import { $, el, outLink, plural, say, wait } from './ui.js';
 
 let games;                 // раздел games из прогресса
 let enginePromise = null;
@@ -23,7 +24,7 @@ async function update(change) {
     return next;
   });
   games = progress.games;
-  if (!saved) tell('Браузер не даёт сохранить прогресс.', 'bad');
+  if (!saved) tell('Your browser is blocking saved progress.', 'bad');
 }
 const updateItem = (id, change) => update((g) => {
   const x = g.items.find((y) => y.id === id);
@@ -43,7 +44,7 @@ async function scan(event) {
   const pgn = $('pgn').value.trim();
   const site = $('site').value;
   if (!nick && !pgn) {
-    tell('Напиши свой ник или вставь партии текстом.', 'bad');
+    tell('Enter your username or paste games as text.', 'bad');
     return $('nick').focus();
   }
   cancelled = false;
@@ -55,17 +56,17 @@ async function scan(event) {
   let checked = 0;
   let found = 0;
   try {
-    tell(pgn ? 'Читаю партии…' : 'Загружаю партии…');
+    tell(pgn ? 'Reading games…' : 'Loading games…');
     const all = pgn ? parsePgn(pgn) : await fetchGames(site, nick, +$('limit').value);
-    if (!all.length) throw new Error(pgn ? 'Не получилось прочитать партии. Проверь, что это PGN.' : 'У этого игрока нет подходящих партий.');
+    if (!all.length) throw new Error(pgn ? 'Could not read the games. Make sure the text is PGN.' : 'This player has no suitable games.');
     const fresh = all.filter((g) => games.checked[g.id] !== SCAN_VERSION);
     if (!fresh.length) {
-      tell('Все эти партии уже проверены.');
+      tell('All of these games have already been checked.');
       return;
     }
     const engine = await getEngine();
     for (const [i, game] of fresh.entries()) {
-      tell(`Проверяю партию ${i + 1} из ${fresh.length}. Новых пропусков: ${found}`);
+      tell(`Checking game ${i + 1} of ${fresh.length}. New missed mates: ${found}`);
       $('bar').value = i / fresh.length;
       const items = await findMissedMates(game, sidesOf(game, nick), engine, () => cancelled);
       if (!items) break;
@@ -79,9 +80,9 @@ async function scan(event) {
       renderList();
     }
     if (pgn && !cancelled) $('pgn').value = '';
-    tell(`${cancelled ? 'Остановлено. ' : ''}Проверено партий: ${checked}. ${found
-      ? `Новых пропусков: ${found}.`
-      : 'Новых пропущенных матов нет.'}`);
+    tell(`${cancelled ? 'Stopped. ' : ''}Games checked: ${checked}. ${found
+      ? `New missed mates: ${found}.`
+      : 'No new missed mates.'}`);
   } catch (error) {
     console.error(error);
     tell(error.message, 'bad');
@@ -93,11 +94,14 @@ async function scan(event) {
 
 /* ---------- список: партия → ситуации ---------- */
 
-const russianDate = (iso) => (iso ? new Date(`${iso}T12:00`).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' }) : '');
+const longDate = (iso) => (iso ? new Date(`${iso}T12:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : '');
 const isWhite = (x) => x.fen.split(' ')[1] === 'w';
-const gameTitle = (x) => [`${x.white} – ${x.black}`, russianDate(x.date)].filter(Boolean).join(', ');
-const situation = (x) => `Ход ${x.number}, ходят ${isWhite(x) ? 'белые' : 'чёрные'}`;
-const variants = (x) => `Мат за ${inMoves(x.mate)}${x.solutions?.length ? `, решений: ${x.solutions.length}` : ''}`;
+// Имена из партий, найденных до перевода сайта на английский.
+const OLD_NAMES = { 'Белые': 'White', 'Чёрные': 'Black', 'Компьютер': 'Computer' };
+const player = (name) => OLD_NAMES[name] ?? name;
+const gameTitle = (x) => [`${player(x.white)} – ${player(x.black)}`, longDate(x.date)].filter(Boolean).join(', ');
+const situation = (x) => `Move ${x.number}, ${isWhite(x) ? 'White' : 'Black'} to play`;
+const variants = (x) => `Mate in ${x.mate}${x.solutions?.length ? `, ${plural(x.solutions.length, 'solution')}` : ''}`;
 
 function ordered(solved) {
   return games.items.filter((x) => x.solved === solved).sort((a, b) => b.date.localeCompare(a.date)
@@ -106,8 +110,8 @@ function ordered(solved) {
 
 function result(x) {
   if (!x.solved) return '';
-  if (!x.moves) return 'Решено';
-  return x.moves > x.mate ? `Решено за ${x.moves}, можно за ${x.mate}` : `Решено за ${x.moves}`;
+  if (!x.moves) return 'Solved';
+  return x.moves > x.mate ? `Solved in ${x.moves}, possible in ${x.mate}` : `Solved in ${x.moves}`;
 }
 
 function renderGroups(box, items) {
@@ -125,10 +129,10 @@ function renderList() {
   const todo = ordered(false);
   const done = ordered(true);
   $('todo').hidden = !todo.length;
-  $('todo-title').textContent = `Осталось решить: ${todo.length}`;
+  $('todo-title').textContent = `Left to solve: ${todo.length}`;
   renderGroups($('todo-items'), todo);
   $('done').hidden = !done.length;
-  $('done-title').textContent = `Решённые: ${done.length}`;
+  $('done-title').textContent = `Solved: ${done.length}`;
   renderGroups($('done-items'), done);
 }
 
@@ -192,7 +196,7 @@ async function start(next) {
   renderTask();
   showBoard();
   renderButtons();
-  say(item.solutions ? '' : 'Ищу все решения…');
+  say(item.solutions ? '' : 'Finding every solution…');
   try {
     const engine = await getEngine();
     if (!item.solutions) {       // найдено старой версией поиска
@@ -207,7 +211,7 @@ async function start(next) {
     }
   } catch (error) {
     console.error(error);
-    if (id === run) say('Движок не загрузился. Обнови страницу.', 'bad');
+    if (id === run) say('The engine did not load. Refresh the page.', 'bad');
     return;
   }
   if (id !== run) return;
@@ -236,43 +240,57 @@ function openNext() {
 async function onMove(from, to, promotion) {
   if (phase !== 'play') return;
   const id = run;
+  const fen = line.game.fen();
+  const move = from + to + (promotion ?? '');
+  const arrowShown = hintLevel > 1;
+  // «Great» — только если быстрее всего мат ставил один-единственный ход.
+  const only = !line.last && item.solutions.filter((x) => x.mate <= item.mate).length === 1;
+  const rate = (lost) => rateMate(lost, { fen, move, sacrifice: !arrowShown, quiet: only && !arrowShown });
   line.play({ from, to, promotion });
   phase = 'busy';
+  if (line.game.isCheckmate()) {
+    line.rate(rate(0));
+    return finish();
+  }
   showBoard();
   renderButtons();
-  if (line.game.isCheckmate()) return finish();
 
   const limit = moveLimit(item.mate);
-  let verdict = { ok: false, mate: null };
+  let verdict = { ok: false, mate: null, cp: null };
   if (line.game.isGameOver()) {
-    await wait(400);
+    await wait(300);
   } else {
-    say('Проверяю…');
+    say('Checking…');
     verdict = await judgeMove(line.game.fen(), limit - made(), left - 1, await getEngine());
     // Первый ход уже есть среди найденных решений: верим полному поиску.
-    const known = made() === 1 && item.solutions.find((x) => x.move === from + to + (promotion ?? ''));
+    const known = made() === 1 && item.solutions.find((x) => x.move === move);
     if (!verdict.ok && known) verdict = { ok: true, mate: known.mate - 1, reply: verdict.reply };
   }
   if (id !== run) return;
 
+  const rating = verdict.mate === null ? rateNoMate(verdict.cp) : rate(verdict.mate - (left - 1));
+  line.rate(rating);
+  showBoard();
   if (!verdict.ok) {
     helped = true;
+    say(verdict.mate === null ? `${NO_MATE_TEXT[rating]} Try something else.`
+      : `It still mates, but not within ${limit} moves. Look for something faster.`, 'bad', rating);
+    await wait(900);
+    if (id !== run) return;
     line.undo();
     phase = 'play';
     showBoard();
-    renderButtons();
-    return say(verdict.mate === null
-      ? 'После этого хода мата уже нет. Вернул ход назад, попробуй иначе.'
-      : `Мат ещё есть, но в ${inMoves(limit)} уже не уложиться. Вернул ход назад, ищи короче.`, 'bad');
+    return renderButtons();
   }
-  const longer = verdict.mate > left - 1;
+  say(verdict.mate > left - 1 ? 'Still mate, but there was a faster way. Keep going.' : 'Keep going.', 'good', rating);
+  await wait(700);
+  if (id !== run) return;
   left = verdict.mate;
   hintLevel = 0;
   line.play(uciParts(verdict.reply));
   phase = 'play';
   showBoard();
   renderButtons();
-  say(longer ? 'Так тоже будет мат, но есть путь короче. Продолжай.' : 'Верно. Продолжай.', 'good');
 }
 
 const bestMove = async () => (await (await getEngine()).analyse(line.game.fen(), { movetime: 1500, mateWithin: left, minTime: 100 })).best;
@@ -289,7 +307,7 @@ async function hint() {
   showBoard();
   renderButtons();
   board.arrow(best.slice(0, 2), hintLevel > 1 ? best.slice(2, 4) : undefined);
-  say(hintLevel === 1 ? 'Ходит эта фигура. Ещё одна подсказка покажет куда.' : 'Вот нужный ход.');
+  say(hintLevel === 1 ? 'This piece moves. One more hint shows where.' : 'This is the move.');
 }
 
 /** Доигрывает за обе стороны; после мата показывает кратчайший путь с начала. */
@@ -306,7 +324,7 @@ async function solution() {
   phase = 'busy';
   showBoard();
   renderButtons();
-  say('Смотри решение.');
+  say('Watch the solution.');
   for (let ply = 0; !line.game.isGameOver() && ply < moveLimit(item.mate) * 2; ply++) {
     const [best] = await Promise.all([bestMove(), wait(750)]);
     if (id !== run) return;
@@ -336,13 +354,13 @@ async function finish() {
   renderButtons();
   review.open(line, ...about());
   if (shown) {
-    const text = fromStart ? 'Это кратчайший путь.' : 'Так ставится мат из твоей позиции.';
-    say(item.solved ? text : `${text} Теперь реши сам: нажми кнопку со стрелкой.`);
+    const text = fromStart ? 'This is the fastest way.' : 'This is how to mate from your position.';
+    say(item.solved ? text : `${text} Now solve it yourself: press the circular arrow.`);
   } else {
     const text = moves > shortest
-      ? `Мат за ${inMoves(moves)}. Можно было за ${shortest}.`
-      : `Мат за ${inMoves(moves)}, это кратчайший путь.`;
-    say(helped ? `${text} По дороге были ошибки или подсказки.` : text, 'good');
+      ? `Checkmate in ${plural(moves, 'move')}. It was possible in ${shortest}.`
+      : `Checkmate in ${plural(moves, 'move')}, the fastest way.`;
+    say(helped ? `${text} You had mistakes or hints on the way.` : text, 'good');
   }
   $('next').focus({ preventScroll: true });
 }
@@ -351,14 +369,14 @@ async function finish() {
 function about() {
   const name = ({ move, mate }) => {
     const probe = new Line(item.fen);
-    return `${ruSan(probe.play(uciParts(move)).san)} за ${mate}`;
+    return `${probe.play(uciParts(move)).san} (mate in ${mate})`;
   };
   const list = item.solutions ?? [];
-  const more = list.length > 6 ? ` и ещё ${list.length - 6}` : '';
+  const more = list.length > 6 ? ` and ${list.length - 6} more` : '';
   return [
-    `В партии было ${item.number}${side === 'white' ? '.' : '…'} ${ruSan(item.played)}. `,
-    list.length ? `К мату вели: ${list.slice(0, 6).map(name).join(', ')}${more}. ` : '',
-    ...(item.url ? [outLink(item.url, 'Открыть партию')] : []),
+    `In the game: ${item.number}${side === 'white' ? '.' : '…'} ${item.played}. `,
+    list.length ? `Moves that lead to mate: ${list.slice(0, 6).map(name).join(', ')}${more}. ` : '',
+    ...(item.url ? [outLink(item.url, 'Open the game')] : []),
   ];
 }
 
@@ -372,11 +390,11 @@ function renderButtons() {
   const more = !!nextItem();
   const slower = done && !shown && made() > item.mate;
   $('next').hidden = !done;
-  $('next').textContent = more ? 'Следующая' : 'К списку';
+  $('next').textContent = more ? 'Next' : 'Back to list';
   $('to-list').hidden = done && !more;
   $('hint').hidden = done;
   $('solution').hidden = done && !slower;
-  $('solution').textContent = slower ? `Как за ${item.mate}` : 'Решение';
+  $('solution').textContent = slower ? `Show in ${item.mate}` : 'Solution';
   $('restart').disabled = !line.last;
   $('hint').disabled = phase !== 'play' || hintLevel >= 2;
   $('solution').disabled = phase === 'busy';
@@ -389,7 +407,7 @@ async function init() {
   $('nick').value = games.nick;
   $('site').value = games.site === 'chesscom' ? 'chesscom' : 'lichess';
   $('load').onsubmit = scan;
-  $('cancel').onclick = () => { cancelled = true; tell('Останавливаю…'); };
+  $('cancel').onclick = () => { cancelled = true; tell('Stopping…'); };
   $('solve-all').onclick = () => startQueue(false);
   $('redo-all').onclick = () => startQueue(true);
   $('next').onclick = openNext;

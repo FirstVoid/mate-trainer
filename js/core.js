@@ -199,9 +199,6 @@ export function readSettings(data) {
 
 /* ---------- позиция с историей ходов ---------- */
 
-const RU = { K: 'Кр', Q: 'Ф', R: 'Л', B: 'С', N: 'К' };
-export const ruSan = (san) => san.replace(/[KQRBN]/g, (c) => RU[c]);
-
 export const uciParts = (m) => ({ from: m.slice(0, 2), to: m.slice(2, 4), promotion: m[4] });
 
 export class Line {
@@ -211,6 +208,9 @@ export class Line {
   }
 
   get last() { return this.history.length - 1; }
+
+  /** Оценка последнего хода: её показывают доска и список ходов. */
+  rate(rating) { this.history.at(-1).rating = rating; }
 
   play(parts) {
     const move = this.game.move(parts);
@@ -238,6 +238,8 @@ export class Attempt extends Line {
   get finished() { return this.game.isCheckmate(); }
   get length() { return this.puzzle.moves.length / 2; }
   get expected() { return this.puzzle.moves[this.step]; }
+  /** За сколько ходов решающего ставится мат из текущей позиции. */
+  get left() { return Math.ceil((this.puzzle.moves.length - this.step) / 2); }
 
   play(parts) {
     const move = super.play(parts);

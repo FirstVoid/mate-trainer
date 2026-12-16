@@ -4,28 +4,28 @@ import { Chess } from '../vendor/chess.js';
 // limit — за сколько ходов мат ставится из самой трудной позиции при лучшей игре.
 export const SETS = [
   {
-    id: 'QR', name: 'Ферзь и ладья', pieces: 'qr',
-    how: 'Ставь мат «лесенкой»: одна фигура закрывает ряд, другая даёт шах на следующем. Король почти не нужен. Не подставляй ладью под короля соперника.',
+    id: 'QR', name: 'Queen and rook', pieces: 'qr',
+    how: 'Climb the ladder: one piece cuts off a rank, the other gives check on the next one. You hardly need your king. Keep the rook away from the enemy king.',
   },
   {
-    id: 'RR', name: 'Две ладьи', pieces: 'rr',
-    how: 'Та же «лесенка»: ладьи по очереди отнимают ряд за рядом. Если король подошёл к ладье, уведи её по тому же ряду на другой край доски.',
+    id: 'RR', name: 'Two rooks', pieces: 'rr',
+    how: 'The same ladder: the rooks take turns cutting off rank after rank. If the king attacks a rook, slide it along the same rank to the far side of the board.',
   },
   {
-    id: 'Q', name: 'Ферзь', pieces: 'q', limit: 10,
-    how: 'Ставь ферзя на расстоянии хода коня от короля соперника и повторяй его ходы, пока он не окажется на краю. Потом подведи своего короля. Следи, чтобы у соперника всегда был ход, иначе пат.',
+    id: 'Q', name: 'Queen', pieces: 'q', limit: 10,
+    how: 'Place the queen a knight’s move away from the enemy king and copy its moves until it reaches the edge. Then bring your own king. Always leave the opponent a legal move, or it is stalemate.',
   },
   {
-    id: 'R', name: 'Ладья', pieces: 'r', limit: 16,
-    how: 'Отрежь короля ладьёй и подведи своего короля. Когда короли встанут друг против друга через одно поле, дай шах сбоку: сопернику придётся отступить к краю. Если сейчас твой ход, а нужен его, сделай ладьёй выжидательный ход.',
+    id: 'R', name: 'Rook', pieces: 'r', limit: 16,
+    how: 'Cut the king off with the rook and bring your own king. When the kings face each other with one square between them, check from the side: the enemy king has to step back towards the edge. If you need it to be the opponent’s turn, make a waiting move with the rook.',
   },
   {
-    id: 'BB', name: 'Два слона', pieces: 'bb', limit: 19,
-    how: 'Слоны рядом закрывают две соседние диагонали, и король не может их перейти. Подводи своего короля и вместе загоняй соперника в угол. Мат ставится в углу.',
+    id: 'BB', name: 'Two bishops', pieces: 'bb', limit: 19,
+    how: 'Side by side, the bishops cover two neighbouring diagonals that the king cannot cross. Bring your king and drive the opponent into a corner together. The mate happens in the corner.',
   },
   {
-    id: 'BN', name: 'Слон и конь', pieces: 'bn', limit: 33,
-    how: 'Самый трудный мат. Форсировать его можно только в углу того цвета, по которому ходит слон. Сначала оттесни короля на край, потом веди его вдоль края к нужному углу: конь отнимает поля другого цвета.',
+    id: 'BN', name: 'Bishop and knight', pieces: 'bn', limit: 33,
+    how: 'The hardest mate. You can only force it in a corner of the bishop’s colour. First push the king to the edge, then walk it along the edge to the right corner: the knight takes away the squares of the other colour.',
   },
 ];
 export const findSet = (id) => SETS.find((s) => s.id === id) ?? SETS[0];
@@ -62,11 +62,11 @@ export function randomPosition(set, random = Math.random) {
 
 /** null — игра продолжается, иначе { won, text }. */
 export function outcome(game) {
-  if (game.isCheckmate()) return { won: true, text: 'Мат' };
-  if (game.isStalemate()) return { won: false, text: 'Пат: у соперника нет ходов, но и шаха нет. Ничья.' };
-  if (game.isInsufficientMaterial()) return { won: false, text: 'Фигура потеряна, мат уже не поставить. Ничья.' };
-  if (game.isThreefoldRepetition()) return { won: false, text: 'Позиция повторилась три раза. Ничья.' };
-  if (game.isDrawByFiftyMoves()) return { won: false, text: '50 ходов без мата. Ничья.' };
+  if (game.isCheckmate()) return { won: true, text: 'Checkmate' };
+  if (game.isStalemate()) return { won: false, text: 'Stalemate: the opponent has no moves but is not in check. Draw.' };
+  if (game.isInsufficientMaterial()) return { won: false, text: 'You lost a piece, so mate is no longer possible. Draw.' };
+  if (game.isThreefoldRepetition()) return { won: false, text: 'The same position came up three times. Draw.' };
+  if (game.isDrawByFiftyMoves()) return { won: false, text: '50 moves without mate. Draw.' };
   return null;
 }
 

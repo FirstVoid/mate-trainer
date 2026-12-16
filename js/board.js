@@ -1,9 +1,22 @@
 // Доска: показывает позицию из Line, принимает ходы, спрашивает о превращении пешки.
 import { Chessground } from '../vendor/chessground.js';
-import { ruSan } from './core.js';
-import { $, el } from './ui.js';
+import { RATINGS } from './rating.js';
+import { $, badge, el } from './ui.js';
 
-const PIECES = { q: ['queen', 'Ферзь'], n: ['knight', 'Конь'], r: ['rook', 'Ладья'], b: ['bishop', 'Слон'] };
+const PIECES = { q: ['queen', 'Queen'], n: ['knight', 'Knight'], r: ['rook', 'Rook'], b: ['bishop', 'Bishop'] };
+
+/** Оценка хода в углу клетки. */
+function badgeShape(square, rating) {
+  const { mark, color } = RATINGS[rating];
+  return {
+    orig: square,
+    customSvg: {
+      center: 'orig',
+      html: `<circle cx="78" cy="22" r="21" fill="${color}" stroke="#fff" stroke-width="3"/>`
+        + `<text x="78" y="23" fill="#fff" font-size="${mark.length > 1 ? 25 : 29}" font-weight="700" text-anchor="middle" dominant-baseline="central">${mark}</text>`,
+    },
+  };
+}
 
 /** onMove(from, to, promotion) вызывается после хода пользователя. */
 export function createBoard(onMove) {
@@ -70,7 +83,7 @@ export function createBoard(onMove) {
       check: h.check,
       movable: { color: live ? side : undefined, dests: live ? dests(line.game) : new Map() },
     });
-    cg.setAutoShapes([]);
+    cg.setAutoShapes(h.rating ? [badgeShape(h.move[1], h.rating)] : []);
   }
 
   function clear() {
@@ -86,6 +99,7 @@ export function createBoard(onMove) {
     clear,
     redraw: () => cg.redrawAll(),
     cancelPromotion: () => closePromotion(null),
+    badge: (square, rating) => cg.setAutoShapes([badgeShape(square, rating)]),
     arrow: (orig, dest) => cg.setAutoShapes([dest ? { orig, dest, brush: 'green' } : { orig, brush: 'green' }]),
   };
 }
@@ -103,7 +117,8 @@ export function createReview(board) {
   }
   function render() {
     $('moves').replaceChildren(...line.history.slice(1).map((h, i) => {
-      const b = el('button', { textContent: ruSan(h.san), onclick: () => go(i + 1) });
+      const b = el('button', { onclick: () => go(i + 1) }, h.san, ...(h.rating ? [badge(h.rating)] : []));
+      if (h.rating) b.title = RATINGS[h.rating].name;
       if (i + 1 === at) b.setAttribute('aria-current', 'true');
       return el('li', {}, b);
     }));

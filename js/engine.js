@@ -97,7 +97,7 @@ export function startEngine() {
     const worker = new Worker(new URL('../vendor/stockfish/stockfish-19-lite-single.js', import.meta.url));
     const engine = new Engine((command) => worker.postMessage(command));
     worker.onmessage = (e) => engine.receive(String(e.data));
-    const fail = () => { worker.terminate(); reject(new Error('Движок не загрузился. Проверь интернет и обнови страницу.')); };
+    const fail = () => { worker.terminate(); reject(new Error('The engine did not load. Check your connection and refresh the page.')); };
     const timer = setTimeout(fail, 60000);       // медленный интернет на телефоне
     worker.onerror = () => { clearTimeout(timer); fail(); };
     engine.ready.then(() => { clearTimeout(timer); resolve(engine); });

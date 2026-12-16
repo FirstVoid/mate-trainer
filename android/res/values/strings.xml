@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Тренажёр мата</string>
-    <string name="offline">Нет интернета, а эта страница ещё не сохранена на телефоне.</string>
-    <string name="retry">Повторить</string>
-    <string name="ok">Понятно</string>
-    <string name="yes">Да</string>
-    <string name="cancel">Отмена</string>
-    <string name="saved">Прогресс сохранён</string>
-    <string name="save_failed">Не получилось сохранить файл. Попробуй ещё раз.</string>
-    <string name="no_app">На телефоне нет приложения, которое может это открыть.</string>
+    <string name="app_name">Mate Trainer</string>
+    <string name="offline">You are offline, and this page is not saved on your phone yet.</string>
+    <string name="retry">Try again</string>
+    <string name="ok">OK</string>
+    <string name="yes">Yes</string>
+    <string name="cancel">Cancel</string>
+    <string name="saved">Progress saved</string>
+    <string name="save_failed">Could not save the file. Try again.</string>
+    <string name="no_app">No app on your phone can open this.</string>
 </resources>

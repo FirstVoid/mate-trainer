@@ -26,8 +26,8 @@ test('позиции для техники правильные и без мат
 
 test('конец игры: мат, пат, потеря фигуры', () => {
   assert.equal(outcome(new Chess('k7/1Q6/1K6/8/8/8/8/8 b - - 0 1')).won, true);
-  assert.match(outcome(new Chess('k7/2Q5/1K6/8/8/8/8/8 b - - 0 1')).text, /Пат/);
-  assert.match(outcome(new Chess('k7/8/1K6/8/8/8/8/8 b - - 0 1')).text, /потеряна/);
+  assert.match(outcome(new Chess('k7/2Q5/1K6/8/8/8/8/8 b - - 0 1')).text, /Stalemate/);
+  assert.match(outcome(new Chess('k7/8/1K6/8/8/8/8/8 b - - 0 1')).text, /lost a piece/);
   assert.equal(outcome(new Chess('k7/8/1K6/8/8/8/8/7R b - - 0 1')), null);
 });
 
@@ -91,7 +91,7 @@ test('партии Lichess и Chess.com приводятся к одному в�
   });
   const games = parseLichess(`${li('standard')}\n${li('chess960')}\n`);
   assert.equal(games.length, 1);
-  assert.deepEqual([games[0].black, games[0].date, games[0].id], ['Компьютер', '2026-12-01', 'lichess:q1']);
+  assert.deepEqual([games[0].black, games[0].date, games[0].id], ['Computer', '2026-12-01', 'lichess:q1']);
   const cc = parseChesscom({ games: [
     { rules: 'chess', pgn: PGN, uuid: 'u1', url: 'https://www.chess.com/game/1' },
     { rules: 'chess960', pgn: PGN, uuid: 'u2', url: '' },

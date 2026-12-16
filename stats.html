@@ -1,64 +1,64 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#ffffff">
-<title>Статистика</title>
+<title>Stats</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/style.css">
 <script type="module" src="js/page-stats.js"></script>
 </head>
 <body>
-<nav class="nav" aria-label="Разделы">
-  <a href="index.html">Задачи</a>
-  <a href="endings.html">Техника</a>
-  <a href="games.html">Мои партии</a>
-  <a href="stats.html" aria-current="page">Статистика</a>
+<nav class="nav" aria-label="Sections">
+  <a href="index.html">Puzzles</a>
+  <a href="endings.html">Endgames</a>
+  <a href="games.html">My games</a>
+  <a href="stats.html" aria-current="page">Stats</a>
 </nav>
 <main class="column">
-  <h1>Статистика</h1>
+  <h1>Stats</h1>
   <dl class="figures" id="figures"></dl>
 
   <section>
-    <h2>Задачи</h2>
+    <h2>Puzzles</h2>
     <table>
-      <thead><tr><th scope="col">Мат</th><th scope="col">Задач</th><th scope="col">С первого раза</th><th scope="col">Среднее время</th></tr></thead>
+      <thead><tr><th scope="col">Mate</th><th scope="col">Puzzles</th><th scope="col">First try</th><th scope="col">Average time</th></tr></thead>
       <tbody id="by-mate"></tbody>
     </table>
   </section>
 
   <section>
-    <h2>Типы мата, слабые сверху</h2>
+    <h2>Mate patterns, weakest first</h2>
     <table id="pattern-table">
-      <thead><tr><th scope="col">Тип</th><th scope="col">Задач</th><th scope="col">С первого раза</th></tr></thead>
+      <thead><tr><th scope="col">Pattern</th><th scope="col">Puzzles</th><th scope="col">First try</th></tr></thead>
       <tbody id="by-pattern"></tbody>
     </table>
-    <p id="no-patterns" class="muted">Появятся, когда решишь задачи с именными матами.</p>
+    <p id="no-patterns" class="muted">They appear once you solve puzzles with named mates.</p>
   </section>
 
   <section>
-    <h2>Техника</h2>
+    <h2>Endgames</h2>
     <table>
-      <thead><tr><th scope="col">Фигуры</th><th scope="col">Попыток</th><th scope="col">Мат</th><th scope="col">Лучший</th></tr></thead>
+      <thead><tr><th scope="col">Pieces</th><th scope="col">Attempts</th><th scope="col">Mated</th><th scope="col">Best</th></tr></thead>
       <tbody id="by-ending"></tbody>
     </table>
   </section>
 
   <section>
-    <h2>Перенос прогресса</h2>
-    <p class="muted">Прогресс хранится только в этом браузере. Чтобы перенести его на другое устройство, сохрани файл и загрузи его там.</p>
+    <h2>Move your progress</h2>
+    <p class="muted">Progress is stored only on this device. To move it to another one, save a file here and load it there.</p>
     <div class="actions">
-      <button id="export">Сохранить в файл</button>
-      <button id="import">Загрузить из файла</button>
-      <button id="reset" class="danger">Сбросить</button>
+      <button id="export">Save to file</button>
+      <button id="import">Load from file</button>
+      <button id="reset" class="danger">Reset</button>
     </div>
     <p id="stats-message" role="status"></p>
     <input type="file" id="import-file" accept="application/json,.json" hidden>
   </section>
 </main>
-<noscript>Для тренажёра нужен JavaScript.</noscript>
+<noscript>The trainer needs JavaScript.</noscript>
 </body>
 </html>
