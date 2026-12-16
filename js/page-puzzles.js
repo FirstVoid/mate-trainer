@@ -19,6 +19,7 @@ let touched = false;        // по задаче уже что-то сделал
 let replay = false;         // решает заново уже решённую: итог не меняется
 let repeating = false;      // задача пришла из повторения
 let hintLevel = 0;
+let spent;                  // что понадобилось до решения: { mistakes, hinted, watched }
 let startedAt = 0;
 let clockId = 0;
 let enginePromise = null;   // движок нужен только для оценки неверных ходов
@@ -28,6 +29,7 @@ const GOOD_TEXT = {
   great: 'A quiet move that leads to mate. Keep going.',
   best: 'Keep going.',
 };
+const nothingSpent = () => ({ mistakes: 0, hinted: false, watched: false });
 const recent = new Set();   // показанные и пропущенные в этом сеансе
 const chunks = new Map();
 
@@ -60,6 +62,8 @@ async function onMove(from, to, promotion) {
 
   if (result === 'wrong') {
     const first = !recorded;
+    spent.mistakes++;
+    renderTask();
     const after = first && settings.repeat ? 'Try again. The puzzle will come back tomorrow.' : 'Try again.';
     phase = 'busy';
     fail();
@@ -144,6 +148,7 @@ async function loadNext() {
   attempt = new Attempt(puzzle);
   recorded = touched = replay = false;
   repeating = !!due;
+  spent = nothingSpent();
   hintLevel = 0;
   phase = 'busy';
   renderTask();
@@ -159,12 +164,15 @@ async function loadNext() {
   renderButtons();
 }
 
-/** Возвращает задачу к началу. Записанный итог остаётся прежним. */
+/** Возвращает задачу к началу. Записанный итог и счёт ошибок остаются, пока задача не решена. */
 function restart() {
   run++;
   board.cancelPromotion();
   review.close();
-  if (phase === 'done') replay = true;
+  if (phase === 'done') {
+    replay = true;
+    spent = nothingSpent();
+  }
   attempt = new Attempt(attempt.puzzle);
   attempt.playNext();
   hintLevel = 0;
@@ -203,6 +211,14 @@ function fail() {
   return save(false);
 }
 
+/** Чего стоило решение, если оно не с первого раза. */
+function resultText() {
+  if (spent.watched) return 'That was the solution.';
+  if (spent.mistakes) return `Checkmate after ${plural(spent.mistakes, 'mistake')}.`;
+  if (spent.hinted) return 'Checkmate with a hint.';
+  return replay ? 'Checkmate without mistakes.' : 'Checkmate, but out of time.';
+}
+
 async function finish() {
   const id = run;
   const clean = !recorded;
@@ -221,9 +237,9 @@ async function finish() {
     outLink(`https://lichess.org/training/${encodeURIComponent(puzzleId)}`, 'Open on Lichess'));
 
   if (replay) {
-    say('Checkmate.', 'good');
+    say(resultText(), spent.watched ? '' : 'good');
   } else if (!clean) {
-    say(settings.repeat ? 'Checkmate. You made a mistake, so it will come back tomorrow.' : 'Checkmate, but not on the first try.');
+    say(resultText() + (settings.repeat ? ' It will come back tomorrow.' : ''));
   } else {
     const entry = progress.due[puzzleId];
     const later = !repeating ? ''
@@ -236,7 +252,7 @@ async function finish() {
 
 async function showSolution() {
   const id = run;
-  touched = true;
+  touched = spent.watched = true;
   board.cancelPromotion();
   fail();
   phase = 'busy';
@@ -252,7 +268,7 @@ async function showSolution() {
 }
 
 function hint() {
-  touched = true;
+  touched = spent.hinted = true;
   fail();
   hintLevel++;
   const { expected } = attempt;
@@ -289,7 +305,9 @@ function renderTask() {
   const hidden = settings.hideLength && phase !== 'done';
   $('task-title').textContent = hidden ? 'Find the mate' : `Mate in ${attempt.length}`;
   const side = attempt.solver === 'white' ? 'White to play' : 'Black to play';
-  $('task-side').textContent = repeating ? `${side}. Reviewing a mistake` : side;
+  $('task-side').textContent = [
+    side, repeating && 'Review puzzle', spent.mistakes && `Mistakes: ${spent.mistakes}`,
+  ].filter(Boolean).join('. ');
 }
 
 function renderButtons() {
