@@ -155,6 +155,18 @@ export function recordResult(progress, puzzle, { clean, ms, now = new Date() }) 
   return next;
 }
 
+/** Считает неверный ход. Итог задачи записывает recordResult, а ошибок в ней может быть много. */
+export function recordMistake(progress, puzzle) {
+  const next = structuredClone(progress);
+  const bump = (box, key) => {
+    const r = (box[key] ??= { n: 0, clean: 0, ms: 0 });
+    r.mistakes = (r.mistakes ?? 0) + 1;                // в старом прогрессе этого поля нет
+  };
+  bump(next.byMate, puzzle.mate);
+  for (const i of puzzle.patterns) bump(next.byPattern, i);
+  return next;
+}
+
 /** Дней подряд с решёнными задачами. Сегодняшний пустой день серию не рвёт. */
 export function streak(progress, now = new Date()) {
   let shift = progress.days[dayKey(now)] ? 0 : -1;
@@ -178,7 +190,7 @@ export function readProgress(data) {
     && Number.isInteger(d.step) && isObject(d.puzzle) && Array.isArray(d.puzzle.moves)
     && typeof d.puzzle.fen === 'string' && Array.isArray(d.puzzle.patterns));
   const okCounts = [days, byMate, byPattern].every((box) => Object.values(box)
-    .every((r) => isObject(r) && [r.n, r.clean, r.ms].every(Number.isFinite)));
+    .every((r) => isObject(r) && [r.n, r.clean, r.ms, r.mistakes ?? 0].every(Number.isFinite)));
   const okEndings = Object.values(endings).every((r) => isObject(r)
     && Number.isFinite(r.n) && Number.isFinite(r.won) && (r.best === null || Number.isFinite(r.best)));
   const okGames = typeof games.nick === 'string' && isObject(games.checked) && Array.isArray(games.items)

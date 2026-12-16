@@ -94,12 +94,19 @@ async function scan(event) {
 
 /* ---------- список: партия → ситуации ---------- */
 
-const longDate = (iso) => (iso ? new Date(`${iso}T12:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : '');
+const shortDate = (iso) => (iso ? new Date(`${iso}T12:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 const isWhite = (x) => x.fen.split(' ')[1] === 'w';
 // Имена из партий, найденных до перевода сайта на английский.
 const OLD_NAMES = { 'Белые': 'White', 'Чёрные': 'Black', 'Компьютер': 'Computer' };
 const player = (name) => OLD_NAMES[name] ?? name;
-const gameTitle = (x) => [`${player(x.white)} – ${player(x.black)}`, longDate(x.date)].filter(Boolean).join(', ');
+/** «You vs Bob», если в партии играл владелец ника, иначе оба имени. */
+function gameTitle(x) {
+  const me = games.nick.trim().toLowerCase();
+  const names = [player(x.white), player(x.black)];
+  const mine = me ? names.findIndex((name) => name.toLowerCase() === me) : -1;
+  const pair = mine < 0 ? names : ['You', names[1 - mine]];
+  return [pair.join(' vs '), shortDate(x.date)].filter(Boolean).join(', ');
+}
 const situation = (x) => `Move ${x.number}, ${isWhite(x) ? 'White' : 'Black'} to play`;
 const variants = (x) => `Mate in ${x.mate}${x.solutions?.length ? `, ${plural(x.solutions.length, 'solution')}` : ''}`;
 
@@ -120,7 +127,7 @@ function renderGroups(box, items) {
   box.replaceChildren(...[...groups.values()].flatMap((list) => [
     el('h3', { textContent: gameTitle(list[0]) }),
     el('ul', { className: 'items' }, ...list.map((x) => el('li', {}, el('button', { onclick: () => startQueue(x.solved, x.id) },
-      el('span', {}, el('strong', { textContent: situation(x) }), el('br'), el('span', { className: 'muted', textContent: variants(x) })),
+      el('span', {}, el('strong', { textContent: variants(x) }), el('br'), el('span', { className: 'muted', textContent: situation(x) })),
       el('span', { className: 'muted state', textContent: result(x) }))))),
   ]));
 }
@@ -381,8 +388,9 @@ function about() {
 }
 
 function renderTask() {
-  $('task-title').textContent = situation(item);
-  $('task-side').textContent = `${variants(item)}. ${gameTitle(item)}`;
+  $('task-title').textContent = gameTitle(item);
+  $('task-side').textContent = variants(item);
+  $('task-move').textContent = situation(item);
 }
 
 function renderButtons() {

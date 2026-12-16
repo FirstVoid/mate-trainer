@@ -5,7 +5,7 @@ import { PATTERNS, patternName } from './patterns.js';
 import { store } from './store.js';
 import {
   Attempt, RATING_MAX, RATING_MIN, REPEAT_DAYS, WEAK, availability, dueList, parseChunk,
-  pickChunk, pickPuzzle, recordResult, resolvePattern,
+  pickChunk, pickPuzzle, recordMistake, recordResult, resolvePattern,
 } from './core.js';
 import { startEngine } from './engine.js';
 import { NO_MATE_TEXT, evaluate, rateMate, rateNoMate } from './rating.js';
@@ -67,6 +67,7 @@ async function onMove(from, to, promotion) {
     const after = first && settings.repeat ? 'Try again. The puzzle will come back tomorrow.' : 'Try again.';
     phase = 'busy';
     fail();
+    if (!replay) saveMistake();
     renderButtons();
     say(`That is not the move. ${after}`, 'bad');
     const [verdict] = await Promise.all([
@@ -204,6 +205,11 @@ async function save(clean) {
   progress = update.progress;
   renderCount();
   if (!update.saved) $('count').textContent = 'Your browser is blocking saved progress. Save it to a file on the Stats page.';
+}
+
+async function saveMistake() {
+  const { puzzle } = attempt;
+  ({ progress } = await store.updateProgress((p) => recordMistake(p, puzzle)));
 }
 
 function fail() {

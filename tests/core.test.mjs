@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   Attempt, DEFAULT_SETTINGS, availability, dueList, emptyProgress, parseChunk, pickChunk,
-  pickPuzzle, readProgress, readSettings, recordResult, streak,
+  pickPuzzle, readProgress, readSettings, recordMistake, recordResult, streak,
 } from '../js/core.js';
 
 const day = (n) => new Date(2026, 0, n, 12);
@@ -74,6 +74,15 @@ test('ошибка возвращается через 1, 3 и 7 дней', () =
   assert.equal(again.due.x1.step, 0);
   p = recordResult(p, puzzle, { clean: true, ms: 1, now: day(12) });
   assert.deepEqual(p.due, {});
+});
+
+test('неверные ходы считаются по длине и типу мата', () => {
+  let p = recordResult(emptyProgress(), puzzle, { clean: false, ms: 0 });
+  p = recordMistake(recordMistake(p, puzzle), puzzle);
+  assert.deepEqual(p.byMate[puzzle.mate], { n: 1, clean: 0, ms: 0, mistakes: 2 });
+  for (const i of puzzle.patterns) assert.equal(p.byPattern[i].mistakes, 2);
+  assert.deepEqual(readProgress(JSON.parse(JSON.stringify(p))), p);
+  assert.equal(readProgress({ ...p, byMate: { 1: { n: 1, clean: 0, ms: 0, mistakes: 'x' } } }), null);
 });
 
 test('серия дней', () => {

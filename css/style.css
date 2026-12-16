@@ -63,6 +63,9 @@ h2 { font-size: 1.15rem; line-height: 1.3; }
 .task { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
 h1 { font-size: 1.75rem; line-height: 1.1; font-weight: 700; letter-spacing: -0.02em; text-wrap: balance; }
 #task-side { color: var(--muted); margin-top: 2px; min-height: 1.45em; }
+/* в «Моих партиях» заголовок — партия: он длинный, а строк под ним две */
+#solve-view h1 { font-size: 1.3rem; overflow-wrap: anywhere; }
+#solve-view #task-side { color: var(--ink); font-weight: 600; }
 .clock { font-size: 1.5rem; line-height: 1.3; font-weight: 600; font-variant-numeric: tabular-nums; }
 .clock.low { color: var(--bad); }
 
@@ -159,7 +162,8 @@ select option { background: var(--surface); color: var(--ink); }
 .check input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); flex: none; }
 .count { font-weight: 600; }
 
-.figures { display: grid; grid-template-columns: repeat(4, auto); gap: 8px 16px; }
+.figures { display: grid; grid-template-columns: repeat(5, auto); gap: 8px 16px; }
+@media (max-width: 479px) { .figures { grid-template-columns: repeat(3, 1fr); } }
 .figures div { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
 .figures dt { color: var(--muted); font-size: .85rem; line-height: 1.25; }
 .figures dd { font-size: 1.6rem; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }

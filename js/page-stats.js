@@ -12,23 +12,25 @@ async function render() {
   const rows = Object.values(p.byMate);
   const all = rows.reduce((s, r) => s + r.n, 0);
   const clean = rows.reduce((s, r) => s + r.clean, 0);
+  const mistakes = rows.reduce((s, r) => s + (r.mistakes ?? 0), 0);
   $('figures').replaceChildren(...[
     ['today', number.format(p.days[dayKey()]?.n ?? 0)],
     ['total', number.format(all)],
     ['first try', percent(clean, all)],
+    ['mistakes', number.format(mistakes)],
     ['day streak', number.format(streak(p))],
   ].map(([name, value]) => el('div', {}, el('dt', { textContent: name }), el('dd', { textContent: value }))));
 
   $('by-mate').replaceChildren(...[1, 2, 3, 4, 5].map((m) => {
     const r = p.byMate[m] ?? { n: 0, clean: 0, ms: 0 };
-    return row([m === 5 ? 'in 5+' : `in ${m}`, number.format(r.n), percent(r.clean, r.n), r.clean ? duration(r.ms / r.clean) : '–']);
+    return row([m === 5 ? 'in 5+' : `in ${m}`, number.format(r.n), percent(r.clean, r.n), number.format(r.mistakes ?? 0), r.clean ? duration(r.ms / r.clean) : '–']);
   }));
 
   const patterns = PATTERNS.map(([, name], i) => ({ name, r: p.byPattern[i], weak: weakness(p, i) }))
     .filter((x) => x.r).sort((a, b) => b.weak - a.weak);
   $('pattern-table').hidden = !patterns.length;
   $('no-patterns').hidden = !!patterns.length;
-  $('by-pattern').replaceChildren(...patterns.map((x) => row([x.name, number.format(x.r.n), percent(x.r.clean, x.r.n)])));
+  $('by-pattern').replaceChildren(...patterns.map((x) => row([x.name, number.format(x.r.n), percent(x.r.clean, x.r.n), number.format(x.r.mistakes ?? 0)])));
 
   $('by-ending').replaceChildren(...SETS.map((s) => {
     const r = p.endings[s.id] ?? { n: 0, won: 0, best: null };
