@@ -4,7 +4,6 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Attempt, parseChunk } from '../js/core.js';
 import { RATINGS, isQuiet, isSacrifice, rateMate, rateNoMate } from '../js/rating.js';
-import { readTable } from '../js/tablebase.js';
 
 test('жертва и размен различаются', () => {
   // Спёртый мат: ферзь идёт под ладью, хотя конь защищает поле.
@@ -54,12 +53,4 @@ test('каждый верный ход задачи получает оценк�
     }
   }
   assert.ok(seen.brilliant > 20 && seen.great > 0 && seen.best > seen.brilliant, JSON.stringify(seen));
-});
-
-test('таблица эндшпилей: расстояние до мата переводится в ходы', () => {
-  const data = { moves: [
-    { uci: 'a1a2', category: 'loss', dtm: -58 }, { uci: 'a1a8', category: 'loss', dtm: 0 },
-    { uci: 'a1b1', category: 'draw', dtm: 0 }, { uci: 'a1c1', category: 'loss', dtm: null },
-  ] };
-  assert.deepEqual(readTable(data), [{ move: 'a1a8', mate: 1 }, { move: 'a1a2', mate: 30 }]);
 });

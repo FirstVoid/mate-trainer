@@ -1,9 +1,9 @@
-// Страница «Техника»: поставь мат одинокому королю, за которого играет движок.
+// Страница «Техника»: поставь мат одинокому королю, который защищается по точной таблице.
+import { Chess } from '../vendor/chess.js';
 import { createBoard, createReview } from './board.js';
 import { SETS, findSet, outcome, randomPosition, recordEnding } from './endgames.js';
-import { startEngine } from './engine.js';
 import { rateMate, rateNoMate } from './rating.js';
-import { winningMoves } from './tablebase.js';
+import { hintMove, loadTables } from './tablebase.js';
 import { Line, uciParts } from './core.js';
 import { store } from './store.js';
 import { $, el, openOnDesktop, plural, say, wait } from './ui.js';
@@ -11,7 +11,7 @@ import { $, el, openOnDesktop, plural, say, wait } from './ui.js';
 const CHOICE = 'mate-trainer.ending';
 
 let set = SETS[0];
-let engine = null;
+let tables = null;
 let line = null;
 let startFen = '';
 let phase = 'busy';        // busy | play | done
@@ -35,24 +35,41 @@ function start(fen) {
   say('');
   render();
   showBoard();
-  winningMoves(fen);
 }
-const startNew = () => start(randomPosition(set));
-
-/** Все выигрывающие ходы: точно из таблицы, а если она недоступна, по оценке движка. */
-async function bestMoves(fen) {
-  const list = await Promise.race([winningMoves(fen), wait(1500)]);
-  return list ? { list, exact: true } : { list: await engine.findMates(fen, { movetime: 500, within: 60 }), exact: false };
+function startNew() {
+  let fen;
+  do { fen = randomPosition(set); } while (!tables.winningMoves(new Chess(fen)).length);
+  start(fen);
 }
 
-/** { rating, text } для хода из позиции fen. Если движок не видит мата, оценки нет. */
-async function judge(fen, move, end) {
-  if (end) return end.won ? { rating: 'best' } : { rating: rateNoMate(null) };
-  const { list, exact } = await bestMoves(fen);
-  if (!list.length) return {};
-  const made = list.find((x) => x.move === move);
-  if (!made) return exact ? { rating: rateNoMate(null), text: 'The win is gone: this is a draw now.' } : {};
-  const lost = made.mate - list[0].mate;
+/** Меняет набор фигур: сначала загружает его таблицу, потом ставит позицию. */
+async function choose(next) {
+  const id = ++run;
+  set = next;
+  tables = null;
+  phase = 'busy';
+  board.cancelPromotion();
+  review.close();
+  line = null;
+  board.clear();
+  render();
+  say('Loading…');
+  try {
+    tables = await loadTables(set);
+  } catch (error) {
+    console.error(error);
+    if (id === run) say('Could not load this endgame. Check your connection and press Another.', 'bad');
+    return;
+  }
+  if (id === run) startNew();
+}
+
+/** { rating, text } для хода белых; winning — выигрывающие ходы до него. */
+function judge(winning, move) {
+  const made = winning.find((x) => x.move === move);
+  if (!winning.length) return {};
+  if (!made) return { rating: rateNoMate(null), text: 'The win is gone: this is a draw now.' };
+  const lost = made.mate - winning[0].mate;
   return {
     rating: rateMate(lost, { sacrifice: false, quiet: false }),
     text: lost ? `${plural(lost, 'move')} slower than the best one.` : `Mate in ${made.mate - 1} from here.`,
@@ -62,14 +79,13 @@ async function judge(fen, move, end) {
 async function onMove(from, to, promotion) {
   if (phase !== 'play') return;
   const id = run;
-  const fen = line.game.fen();
+  const winning = tables.winningMoves(line.game);
   line.play({ from, to, promotion });
   phase = 'busy';
   say('');
   render();
   showBoard();
-  const { rating = null, text = '' } = await judge(fen, from + to, outcome(line.game));
-  if (id !== run) return;
+  const { rating = null, text = '' } = judge(winning, from + to);
   if (rating) {
     line.rate(rating);
     showBoard();
@@ -77,12 +93,11 @@ async function onMove(from, to, promotion) {
   }
   if (await finishIfOver()) return;
 
-  const [reply] = await Promise.all([engine.analyse(line.game.fen(), { movetime: 200 }), wait(700)]);
+  await wait(700);
   if (id !== run) return;
-  line.play(uciParts(reply.best));
+  line.play(uciParts(tables.bestDefence(line.game)));
   phase = 'play';
   if (await finishIfOver()) return;
-  winningMoves(line.game.fen());       // заранее, пока ты думаешь
   render();
   showBoard();
 }
@@ -109,18 +124,10 @@ async function finishIfOver() {
   return true;
 }
 
-async function hint() {
-  const id = run;
+function hint() {
+  const best = hintMove(tables, line.game);
+  if (!best) return say('There is no forced mate from here any more.');
   helped = true;
-  phase = 'busy';
-  render();
-  showBoard();
-  say('Thinking…');
-  const fen = line.game.fen();
-  const best = (await bestMoves(fen)).list[0]?.move ?? (await engine.analyse(fen, { movetime: 800 })).best;
-  if (id !== run) return;
-  phase = 'play';
-  render();
   showBoard();
   board.arrow(best.slice(0, 2), best.slice(2, 4));
   say('This is the best move.');
@@ -138,9 +145,9 @@ function undo() {
 function render() {
   const done = phase === 'done';
   $('task-title').textContent = set.name;
-  $('task-side').textContent = done || !line.last ? 'You play White. Deliver mate' : `Move ${movesMade() + (phase === 'play' ? 1 : 0)}`;
+  $('task-side').textContent = done || !line?.last ? 'You play White. Deliver mate' : `Move ${movesMade() + (phase === 'play' ? 1 : 0)}`;
   $('again').hidden = !done;
-  $('restart').disabled = !line.last;
+  $('restart').disabled = !line?.last;
   $('hint').hidden = $('undo').hidden = $('skip').hidden = done;
   $('hint').disabled = phase !== 'play';
   $('undo').disabled = phase !== 'play' || line.last < 2;
@@ -159,28 +166,16 @@ async function init() {
   $('sets').replaceChildren(...SETS.map((s) => el('label', {},
     el('input', { type: 'radio', name: 'set', value: s.id, checked: s === set }),
     el('span', { textContent: s.name }))));
-  $('task-title').textContent = set.name;
-  $('restart').disabled = $('hint').disabled = $('undo').disabled = $('skip').disabled = true;
-  say('Loading the engine…');
-  try {
-    engine = await startEngine();
-  } catch (error) {
-    console.error(error);
-    return say('The engine did not load. Refresh the page.', 'bad');
-  }
-  $('skip').disabled = false;
   $('settings').addEventListener('submit', (e) => e.preventDefault());
   $('settings').addEventListener('change', (e) => {
-    set = findSet(e.target.value);
-    try { localStorage.setItem(CHOICE, set.id); } catch { /* не страшно */ }
-    startNew();
+    try { localStorage.setItem(CHOICE, e.target.value); } catch { /* не страшно */ }
+    choose(findSet(e.target.value));
   });
   $('again').onclick = startNew;
-  $('skip').onclick = startNew;
+  $('skip').onclick = () => (tables ? startNew() : choose(set));
   $('restart').onclick = () => start(startFen);
   $('hint').onclick = hint;
   $('undo').onclick = undo;
-  set = findSet($('sets').querySelector('input:checked').value);
-  startNew();
+  choose(set);
 }
 init();

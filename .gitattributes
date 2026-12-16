@@ -4,3 +4,4 @@
 vendor/** -diff
 android/gradlew text eol=lf
 *.jar binary
+*.gz binary

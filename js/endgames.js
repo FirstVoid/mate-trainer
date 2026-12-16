@@ -4,11 +4,11 @@ import { Chess } from '../vendor/chess.js';
 // limit — за сколько ходов мат ставится из самой трудной позиции при лучшей игре.
 export const SETS = [
   {
-    id: 'QR', name: 'Queen and rook', pieces: 'qr',
+    id: 'QR', name: 'Queen and rook', pieces: 'qr', limit: 6,
     how: 'Climb the ladder: one piece cuts off a rank, the other gives check on the next one. You hardly need your king. Keep the rook away from the enemy king.',
   },
   {
-    id: 'RR', name: 'Two rooks', pieces: 'rr',
+    id: 'RR', name: 'Two rooks', pieces: 'rr', limit: 7,
     how: 'The same ladder: the rooks take turns cutting off rank after rank. If the king attacks a rook, slide it along the same rank to the far side of the board.',
   },
   {

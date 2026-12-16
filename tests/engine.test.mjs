@@ -5,9 +5,8 @@ import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { Chess } from '../vendor/chess.js';
-import { Line, uciParts } from '../js/core.js';
+import { uciParts } from '../js/core.js';
 import { Engine, parseInfo, parseMateLine } from '../js/engine.js';
-import { SETS, outcome, randomPosition } from '../js/endgames.js';
 import { findMissedMates, judgeMove } from '../js/mygames.js';
 
 let child, engine;
@@ -37,21 +36,6 @@ test('движок находит мат, запросы идут по очер�
   ]);
   assert.deepEqual(a, { best: 'e2e8', mate: 1 });
   assert.equal(b.mate, undefined);
-});
-
-test('движок ставит мат всеми наборами фигур', { timeout: 240000 }, async () => {
-  for (const set of SETS) {
-    const line = new Line(randomPosition(set));
-    let end = null;
-    while (!end) {
-      const white = line.game.turn() === 'w';
-      const { best } = await engine.analyse(line.game.fen(), { movetime: white ? 250 : 60 });
-      line.play(uciParts(best));
-      end = outcome(line.game);
-    }
-    // Слон и конь — трудный мат и для облегчённого движка: здесь важно лишь, что партия закончилась.
-    if (set.id !== 'BN') assert.ok(end.won, `${set.id}: ${end.text} ${line.history[0].fen}`);
-  }
 });
 
 test('пропущенный мат найден, сделанный — нет', async () => {
