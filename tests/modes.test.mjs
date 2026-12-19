@@ -6,7 +6,7 @@ import {
   DEFAULT_SETTINGS, WEAK, availability, emptyProgress, readProgress, recordResult, resolvePattern, weakness,
 } from '../js/core.js';
 import { SETS, outcome, randomPosition, recordEnding } from '../js/endgames.js';
-import { mergeItems, moveLimit, parseChesscom, parseLichess, parsePgn, sidesOf } from '../js/mygames.js';
+import { SCAN_VERSION, mergeItems, moveLimit, needsScan, readMateLimit, parseChesscom, parseLichess, parsePgn, sidesOf } from '../js/mygames.js';
 
 test('позиции для техники правильные и без мата в 1', () => {
   for (const set of SETS) {
@@ -115,5 +115,14 @@ test('решённые пропуски не появляются снова', (
   const merged = mergeItems(known, found);
   assert.deepEqual(merged.map((x) => x.fen), ['A w', 'B b', 'D w', 'E w', 'F w']);
   assert.equal(merged[0].solved, true);
-  assert.deepEqual([moveLimit(2), moveLimit(8)], [8, 11]);
+  assert.deepEqual([moveLimit(2), moveLimit(8), moveLimit(20)], [8, 11, 23]);
+});
+
+test('партию проверяют заново, если искали более короткие маты', () => {
+  assert.equal(needsScan(undefined, 10), true);
+  assert.equal(needsScan(2, 10), true);                                 // проверена старой версией
+  assert.equal(needsScan({ v: SCAN_VERSION, mate: 10 }, 10), false);
+  assert.equal(needsScan({ v: SCAN_VERSION, mate: 10 }, 15), true);
+  assert.equal(needsScan({ v: SCAN_VERSION, mate: 20 }, 15), false);
+  assert.deepEqual([readMateLimit(15), readMateLimit(8), readMateLimit(undefined)], [15, 10, 10]);
 });

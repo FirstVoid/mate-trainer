@@ -2,9 +2,13 @@
 import { Chess } from '../vendor/chess.js';
 import { evaluate } from './rating.js';
 
-export const MAX_MATE = 8;
+/** До скольких ходов искать пропущенный мат: выбирается на странице. */
+export const MATE_LIMITS = [10, 15, 20];
+export const readMateLimit = (n) => (MATE_LIMITS.includes(n) ? n : MATE_LIMITS[0]);
 /** Меняется, когда поиск становится лучше: старые партии при загрузке проверятся заново. */
-export const SCAN_VERSION = 2;
+export const SCAN_VERSION = 3;
+/** Нужно ли проверять партию: её не проверяли этой версией поиска или искали более короткие маты. */
+export const needsScan = (checked, limit) => !(checked?.v === SCAN_VERSION && checked.mate >= limit);
 
 /* ---------- чтение партий ----------
    Партия: { id, url, date: 'ГГГГ-ММ-ДД', white, black, moves: [san] } */
@@ -101,10 +105,11 @@ export function sidesOf(game, nick) {
 }
 
 /**
- * Проходит партию и возвращает позиции, где был мат не длиннее MAX_MATE,
+ * Проходит партию и возвращает позиции, где был мат не длиннее limit ходов,
  * а сделанный ход его упустил. Подряд идущие пропуски считаются одним.
  */
-export async function findMissedMates(game, sides, engine, isCancelled = () => false) {
+export async function findMissedMates(game, sides, engine, isCancelled = () => false, limit = MATE_LIMITS[0]) {
+  const movetime = 10 * limit;          // длинный мат движку нужно дольше искать
   const board = new Chess();
   const items = [];
   const missing = { w: false, b: false };
@@ -116,18 +121,18 @@ export async function findMissedMates(game, sides, engine, isCancelled = () => f
     const fen = board.fen();
     let found = null;
     if (sides.includes(side) && ply >= 4) {
-      found = await engine.analyse(fen, { movetime: 100, mateWithin: MAX_MATE });
-      if (!(found.mate > 0 && found.mate <= MAX_MATE)) found = null;
+      found = await engine.analyse(fen, { movetime, mateWithin: limit });
+      if (!(found.mate > 0 && found.mate <= limit)) found = null;
     }
     const move = board.move(san);
     if (sides.includes(side)) {
       let missed = false;
       if (found && !board.isCheckmate()) {
-        const after = board.isGameOver() ? {} : await engine.analyse(board.fen(), { movetime: 600, mateWithin: MAX_MATE + 3 });
+        const after = board.isGameOver() ? {} : await engine.analyse(board.fen(), { movetime: 600, mateWithin: limit + 3 });
         missed = !(after.mate < 0);
       }
       if (missed && !missing[side]) {
-        const solutions = await engine.findMates(fen, { within: MAX_MATE });
+        const solutions = await engine.findMates(fen, { within: limit });
         // Быстрый поиск одного хода иногда видит мат, до которого полный не успел дойти.
         if (!solutions.some((x) => x.mate <= found.mate)) {
           solutions.splice(0, solutions.length, { move: found.best, mate: found.mate },
@@ -170,7 +175,7 @@ export function mergeItems(known, found) {
 }
 
 /** За сколько ходов разрешаем поставить мат: есть запас на путь длиннее кратчайшего. */
-export const moveLimit = (mate) => Math.max(MAX_MATE, mate + 3);
+export const moveLimit = (mate) => Math.max(8, mate + 3);
 
 /**
  * Проверяет ход: подходит любой, после которого мат ставится не дольше чем за left ходов.

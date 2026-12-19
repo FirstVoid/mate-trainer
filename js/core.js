@@ -24,7 +24,7 @@ export const emptyProgress = () => ({
   version: 1, seen: {}, due: {}, days: {}, byMate: {}, byPattern: {},
   endings: {},                                        // «Техника»: { набор: {n, won, best} }
   bot: {},                                            // что бот в Endgames о тебе помнит: { набор: память }
-  games: { site: 'lichess', nick: '', checked: {}, items: [] },   // «Мои партии»
+  games: { site: 'chesscom', nick: '', checked: {}, items: [] },   // «Мои партии»
 });
 
 /* ---------- задачи ---------- */

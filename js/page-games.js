@@ -2,7 +2,7 @@
 import { createBoard, createReview } from './board.js';
 import { startEngine } from './engine.js';
 import {
-  MAX_MATE, SCAN_VERSION, fetchGames, findMissedMates, gameOf, judgeMove, mergeItems, moveLimit, parsePgn, sidesOf,
+  MATE_LIMITS, SCAN_VERSION, fetchGames, findMissedMates, gameOf, judgeMove, mergeItems, moveLimit, needsScan, parsePgn, readMateLimit, sidesOf,
 } from './mygames.js';
 import { NO_MATE_TEXT, rateMate, rateNoMate } from './rating.js';
 import { Line, uciParts } from './core.js';
@@ -26,6 +26,7 @@ async function update(change) {
   games = progress.games;
   if (!saved) tell('Your browser is blocking saved progress.', 'bad');
 }
+const mateLimit = () => readMateLimit(games.maxMate);
 const updateItem = (id, change) => update((g) => {
   const x = g.items.find((y) => y.id === id);
   if (x) change(x);
@@ -51,6 +52,7 @@ async function scan(event) {
   $('scan').disabled = true;
   $('progress').hidden = false;
   $('bar').removeAttribute('value');
+  const limit = mateLimit();
   await update((g) => { g.nick = nick; g.site = site; });
 
   let checked = 0;
@@ -59,7 +61,7 @@ async function scan(event) {
     tell(pgn ? 'Reading games…' : 'Loading games…');
     const all = pgn ? parsePgn(pgn) : await fetchGames(site, nick, +$('limit').value);
     if (!all.length) throw new Error(pgn ? 'Could not read the games. Make sure the text is PGN.' : 'This player has no suitable games.');
-    const fresh = all.filter((g) => games.checked[g.id] !== SCAN_VERSION);
+    const fresh = all.filter((g) => needsScan(games.checked[g.id], limit));
     if (!fresh.length) {
       tell('All of these games have already been checked.');
       return;
@@ -68,10 +70,10 @@ async function scan(event) {
     for (const [i, game] of fresh.entries()) {
       tell(`Checking game ${i + 1} of ${fresh.length}. New missed mates: ${found}`);
       $('bar').value = i / fresh.length;
-      const items = await findMissedMates(game, sidesOf(game, nick), engine, () => cancelled);
+      const items = await findMissedMates(game, sidesOf(game, nick), engine, () => cancelled, limit);
       if (!items) break;
       await update((g) => {
-        g.checked[game.id] = SCAN_VERSION;
+        g.checked[game.id] = { v: SCAN_VERSION, mate: limit };
         const merged = mergeItems(g.items, items);
         found += merged.length - g.items.length;
         g.items = merged;
@@ -207,7 +209,7 @@ async function start(next) {
   try {
     const engine = await getEngine();
     if (!item.solutions) {       // найдено старой версией поиска
-      const solutions = await engine.findMates(item.fen, { within: MAX_MATE });
+      const solutions = await engine.findMates(item.fen, { within: Math.max(item.mate, mateLimit()) });
       await updateItem(item.id, (x) => {
         x.solutions = solutions;
         x.mate = Math.min(x.mate, solutions[0]?.mate ?? x.mate);
@@ -413,7 +415,14 @@ function renderButtons() {
 async function init() {
   games = (await store.loadProgress()).games;
   $('nick').value = games.nick;
-  $('site').value = games.site === 'chesscom' ? 'chesscom' : 'lichess';
+  // Chess.com по умолчанию; Lichess — если выбран сам или им уже искали.
+  $('site').value = games.site === 'lichess' && (games.nick || games.picked) ? 'lichess' : 'chesscom';
+  $('max-mate').replaceChildren(...MATE_LIMITS.map((n) => new Option(`Mate in ${n}`, n)));
+  $('max-mate').value = mateLimit();
+  // Ник и выбор сохраняются сразу, а не только при поиске.
+  $('nick').oninput = () => update((g) => { g.nick = $('nick').value.trim(); });
+  $('site').onchange = () => update((g) => { g.site = $('site').value; g.picked = true; });
+  $('max-mate').onchange = () => update((g) => { g.maxMate = +$('max-mate').value; });
   $('load').onsubmit = scan;
   $('cancel').onclick = () => { cancelled = true; tell('Stopping…'); };
   $('solve-all').onclick = () => startQueue(false);
